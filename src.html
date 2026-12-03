@@ -14,7 +14,6 @@
    LAYOUT: bară de control sus, chart stânga, panoul de decizie dreapta; sub 900px se stivuiesc. */
 :root{color-scheme:dark;--bg:#131722;--pane:#1e222d;--line:#2a2e39;--ink:#d1d4dc;--mute:#868993;--up:#26a69a;--dn:#ef5350;--acc:#2962ff;--hold:#f0b90b}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--pane)}
 header b{font-size:15px;margin-right:6px;letter-spacing:.2px}
@@ -27,7 +26,7 @@ button{cursor:pointer}button:hover{border-color:#434651}
 #sym2{width:120px}
 .primary{background:var(--acc);border-color:var(--acc);color:#fff}
 .sp{flex:1}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:clamp(520px,74vh,820px);border-bottom:1px solid var(--line)}
 #chartWrap{position:relative;min-height:420px}
 #chart,#ov{position:absolute;inset:0;width:100%;height:100%}
 #chart{z-index:0}#ov{pointer-events:none;z-index:2}
@@ -62,6 +61,30 @@ td.n2,th.n2{text-align:right;white-space:nowrap}
 .steps small{display:block;color:var(--mute);font-size:12px}
 .steps .ic{font-weight:700}.steps .ok .ic{color:var(--up)}.steps .no .ic{color:#5d606b}.steps .pt .ic{color:var(--hold)}
 .steps .w{color:var(--mute);font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.kpi{background:var(--pane);padding:10px 14px;min-height:84px}
+.kpi h4{margin:0;font-size:12px;font-weight:500;color:var(--mute)}
+.kpi .big{font-size:24px;font-weight:700;line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
+.kpi .big.mid{font-size:17px}
+.kpi p{margin:2px 0 0;font-size:12px;color:var(--mute)}
+.lower{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1px;background:var(--line)}
+.panel{background:var(--pane);padding:14px;min-height:200px}
+.panel h2{margin:0 0 4px;font-size:15px}
+.panel>p.note{margin:0 0 10px}
+.news{list-style:none;margin:0;padding:0;max-height:520px;overflow-y:auto}
+.news li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.news a{color:var(--ink);text-decoration:none;font-size:14px}.news a:hover{text-decoration:underline}
+.news small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#5d606b}.dot.p{background:var(--up)}.dot.n{background:var(--dn)}
+.rx{text-align:right;font-size:12px;white-space:nowrap;color:var(--mute)}.rx b{display:block;font-size:13px}
+.cal{max-height:520px;overflow:auto}
+.cal table td,.cal table th{padding:6px 6px 6px 0;white-space:nowrap}
+.cal td.ev{white-space:normal;min-width:140px}
+.cal tr.past td{opacity:.55}.cal tr.next td{background:rgba(240,185,11,.08)}
+.imp{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;font-weight:600}
+.imp.High{background:rgba(239,83,80,.18);color:#ff8a80}.imp.Medium{background:rgba(240,185,11,.16);color:#f0b90b}
+.notes{list-style:none;margin:0 0 8px;padding:0;font-size:12px}.notes li{padding:3px 0 3px 10px;border-left:2px solid var(--line);margin:3px 0}
+.notes .y{border-color:var(--up);color:var(--ink)}.notes .r{border-color:var(--dn);color:var(--ink)}.notes .w{border-color:var(--hold);color:var(--ink)}
 #status{font-size:12px;color:var(--mute);padding:4px 12px;border-top:1px solid var(--line);background:var(--pane)}
 #status.err{color:var(--dn)}
 dialog{background:var(--pane);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:440px;width:calc(100% - 32px)}
@@ -69,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog input{width:100%;margin:8px 0}
 dialog a{color:#5b8cff}
 .demo{background:var(--hold);color:#000;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600;margin-left:6px}
-@media(max-width:900px){html,body{height:auto}main{flex:none;grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:900px){main{height:auto;grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lower{grid-template-columns:1fr}}
 @media(max-width:600px){#sym2{width:90px}header b{display:none}}
 </style>
 </head>
@@ -93,6 +116,7 @@ dialog a{color:#5b8cff}
   <button id="refresh" class="primary">Actualizează</button>
   <button id="keyBtn">Cheie API</button>
 </header>
+<section class="kpis" id="kpis"></section>
 <main>
   <div id="chartWrap">
     <div id="chart"></div>
@@ -106,12 +130,17 @@ dialog a{color:#5b8cff}
       <label><input type="checkbox" data-l="liq" checked>Lichiditate</label>
       <label><input type="checkbox" data-l="pd" checked>Premium/Discount</label>
       <label><input type="checkbox" data-l="plan" checked>Plan trade</label>
+      <label><input type="checkbox" data-l="news" checked>Evenimente</label>
     </div>
   </div>
   <aside id="side">
     <div class="note">Se încarcă…</div>
   </aside>
 </main>
+<section class="lower">
+  <div class="panel" id="newsP"><h2>Știri care pot mișca prețul</h2><p class="note">Se încarcă…</p></div>
+  <div class="panel" id="calP"><h2>Calendar economic</h2><p class="note">Se încarcă…</p></div>
+</section>
 <div id="status">Pornire…</div>
 
 <dialog id="dlg">
@@ -132,7 +161,7 @@ dialog a{color:#5b8cff}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const TF={'15min':{l:'15m',htf:'1h',s:900},'1h':{l:'1h',htf:'4h',s:3600},'4h':{l:'4h',htf:'1day',s:14400},'1day':{l:'1D',htf:'1week',s:86400},'1week':{l:'1W',s:604800}};
-const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',view:'15min',key:store.get('td_key')||'',demo:store.get('td_demo')==='1',A:{},M:{},T:null,layers:{struct:1,ob:1,fvg:1,liq:1,pd:1,plan:1,htf:1}};
+const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',view:'15min',key:store.get('td_key')||'',demo:store.get('td_demo')==='1',A:{},M:{},T:null,layers:{struct:1,ob:1,fvg:1,liq:1,pd:1,plan:1,htf:1,news:1}};
 const cache=new Map();
 
 /* ---------- date ---------- */
@@ -157,12 +186,12 @@ function slot(){
 async function fetchBars(sym,iv){
   const ck=sym+'|'+iv+'|'+(st.demo?'d':'l');
   let c=cache.get(ck);
-  if(!c&&!st.demo){try{const raw=store.get('tdc:'+sym+'|'+iv);if(raw){const o=JSON.parse(raw);c={t:o.t,b:o.b.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]}))};cache.set(ck,c)}}catch(e){}}
+  if(!c&&!st.demo){try{const raw=store.get('tdc2:'+sym+'|'+iv);if(raw){const o=JSON.parse(raw);c={t:o.t,b:o.b.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]}))};cache.set(ck,c)}}catch(e){}}
   const age=c?(Date.now()-c.t)/1000:Infinity;
   if(c&&(age<TTL[iv]&&!(st.force&&age>60)))return c.b;
   let b;
   if(st.demo){b=demoBars(sym,iv)}else{
-    const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(sym)+'&interval='+iv+'&outputsize=500&order=asc&apikey='+encodeURIComponent(st.key);
+    const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(sym)+'&interval='+iv+'&outputsize=500&order=asc&timezone=UTC&apikey='+encodeURIComponent(st.key);
     let j,r;
     for(let tries=0;;tries++){
       await slot();
@@ -173,7 +202,7 @@ async function fetchBars(sym,iv){
     }
     if(j.status==='error'||!j.values){if(c)return c.b;throw new Error(j.message||('Eroare HTTP '+r.status))}
     b=j.values.map(v=>({t:parseT(v.datetime),o:+v.open,h:+v.high,l:+v.low,c:+v.close,v:v.volume!=null?+v.volume:null}));
-    try{store.set('tdc:'+sym+'|'+iv,JSON.stringify({t:Date.now(),b:b.map(x=>[x.t,x.o,x.h,x.l,x.c,x.v])}))}catch(e){}
+    try{store.set('tdc2:'+sym+'|'+iv,JSON.stringify({t:Date.now(),b:b.map(x=>[x.t,x.o,x.h,x.l,x.c,x.v])}))}catch(e){}
   }
   cache.set(ck,{t:Date.now(),b});return b;
 }
@@ -366,6 +395,99 @@ function decideMode(A,m){
   return{v,d,steps,score,max,plan,sum};
 }
 
+/* ---------- time + text helpers ---------- */
+const lt=t=>t-new Date(t*1000).getTimezoneOffset()*60; // chart shows the viewer's local time
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t*1000);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dayHM=t=>{const d=new Date(t*1000),now=new Date(),y=new Date(now);y.setDate(now.getDate()+1);
+  const same=(a,b)=>a.toDateString()===b.toDateString();
+  return(same(d,now)?'azi':same(d,y)?'mâine':pad(d.getDate())+'.'+pad(d.getMonth()+1))+' '+hm(t)};
+const ago=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?'acum':m<60?'acum '+m+' min':m<1440?'acum '+Math.round(m/60)+'h':'acum '+Math.round(m/1440)+' zile'};
+const until=t=>{let m=Math.round((t-Date.now()/1000)/60);if(m<=0)return'acum';const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;return'în '+(d?d+'z ':'')+(h?h+'h ':'')+(d?'':m+'m')};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u)?u:'#';
+
+/* ---------- news + calendar ---------- */
+let NEWS=null,newsErr=false;
+const CUR={'SPY':['USD'],'QQQ':['USD'],'EUR/USD':['USD','EUR']};
+async function loadNews(){
+  try{const r=await fetch('data/news.json?v='+Math.floor(Date.now()/120000));if(!r.ok)throw 0;NEWS=await r.json();newsErr=false}
+  catch(e){newsErr=true}
+}
+const newsItems=()=>NEWS&&CUR[st.sym]?(NEWS.instruments&&NEWS.instruments[st.sym])||[]:null;
+const calItems=()=>NEWS&&CUR[st.sym]?(NEWS.calendar||[]).filter(e=>CUR[st.sym].includes(e.cur)):null;
+// price move from just before the news to one hour after, from the 15m candles
+function reaction(t){
+  const a=st.A['15min'];if(!a)return null;const b=a.b;
+  if(t<b[0].t||t>b[b.length-1].t+900)return null;
+  const i=idxAt(b,t);if(i==null)return null;
+  const base=i>0?b[i-1].c:b[i].o,j=i+3;
+  return j>=b.length?{pct:(b[b.length-1].c/base-1)*100,live:true}:{pct:(b[j].c/base-1)*100};
+}
+function sentiment(){
+  const it=newsItems();if(!it)return null;const now=Date.now()/1000;let s=0,w=0,n=0,pos=0,neg=0;
+  for(const x of it){const age=(now-x.t)/3600;if(age>48||age<-1)continue;const k=Math.exp(-age/12);s+=k*x.score;w+=k;n++;if(x.score>0)pos++;else if(x.score<0)neg++}
+  return{s:w?s/w:0,n,pos,neg};
+}
+const sentLabel=v=>v>.15?'Pozitiv':v<-.15?'Negativ':'Neutru';
+const nextHigh=()=>{const c=calItems();if(!c)return null;const now=Date.now()/1000;return c.find(e=>e.impact==='High'&&e.t>now-1800)||null};
+function finalize(m){
+  const D=st.M[m];if(!D)return null;let conf=Math.round(D.score/D.max*100),v=D.v;const notes=[];
+  const S=sentiment();
+  if(S&&S.n&&D.d){const al=S.s*D.d;
+    if(al>.15){conf=Math.min(100,conf+10);notes.push(['y','Știrile din ultimele 48h susțin direcția '+dirName(D.d)+' (+10% încredere).'])}
+    else if(al<-.15){conf=Math.max(0,conf-15);notes.push(['r','Știrile din ultimele 48h sunt contra direcției '+dirName(D.d)+' (−15% încredere).'])}}
+  const c=calItems(),now=Date.now()/1000;
+  if(c){
+    const ev=m==='intraday'?c.find(e=>e.impact==='High'&&Math.abs(e.t-now)<=1800):c.find(e=>e.impact==='High'&&e.t>=now&&e.t<=now+43200);
+    if(ev){
+      if(m==='intraday'&&v!=='HOLD'){notes.push(['r','HOLD impus: '+ev.cur+' '+ev.title+' la '+hm(ev.t)+'. Nu se intră cu 30 min înainte sau după o știre majoră.']);v='HOLD'}
+      else notes.push(['w',(m==='intraday'?'Știre majoră: ':'În următoarele 12h: ')+ev.cur+' '+ev.title+' ('+dayHM(ev.t)+'). Volatilitate mare posibilă.'])}
+  }
+  return{v,conf,notes};
+}
+function renderKpis(){
+  const k=$('#kpis');const F=finalize(st.mode),T=st.T,S=sentiment(),E=nextHigh();
+  const col=v=>v==='BUY'||v==='Pozitiv'?'var(--up)':v==='SELL'||v==='Negativ'?'var(--dn)':'var(--hold)';
+  const tile=(h,big,sub,c,mid)=>'<div class="kpi"><h4>'+h+'</h4><div class="big'+(mid?' mid':'')+'" style="color:'+(c||'var(--ink)')+'">'+big+'</div><p>'+sub+'</p></div>';
+  const supported=!!CUR[st.sym];
+  k.innerHTML=
+    tile('Decizie · '+MODES[st.mode].name,F?F.v:'–',F?'încredere '+F.conf+'% · tehnic + știri':'fără date',F&&col(F.v))+
+    tile('Analiză tehnică (4 TF)',T?esc(T.label):'–',T?(T.d?T.aligned+' din '+T.rows.length+' timeframe-uri aliniate':'timeframe-urile se contrazic'):'',T?(T.d>0?'var(--up)':T.d<0?'var(--dn)':'var(--hold)'):null)+
+    tile('Sentiment știri · 48h',!supported?'–':S?sentLabel(S.s):newsErr?'Indisponibil':'…',!supported?'doar pentru SPY, QQQ, EUR/USD':S?S.n+' știri · '+S.pos+' pozitive, '+S.neg+' negative':'',S&&col(sentLabel(S.s)))+
+    tile('Următorul eveniment major',!supported?'–':E?esc(E.cur+' '+E.title):NEWS?'Niciunul săptămâna asta':'…',E?until(E.t)+' · '+dayHM(E.t):'',E&&E.t-Date.now()/1000<7200?'var(--hold)':null,true);
+}
+function renderNews(){
+  const P=$('#newsP');let h='<h2>Știri care pot mișca '+esc(st.sym)+'</h2>';
+  if(!CUR[st.sym]){P.innerHTML=h+'<p class="note">Știrile sunt filtrate doar pentru SPY, QQQ și EUR/USD.</p>';return}
+  const it=newsItems();
+  if(!it){P.innerHTML=h+'<p class="note">'+(newsErr?'Știrile nu au putut fi încărcate. Se actualizează automat la 30 de minute.':'Se încarcă…')+'</p>';return}
+  h+='<p class="note">Doar titluri despre '+esc(st.sym)+' și factorii care îl mișcă. Impact așteptat din conținutul titlului; reacția e mișcarea reală a prețului în ora de după publicare.</p><ul class="news">';
+  for(const x of it.slice(0,30)){
+    const r=reaction(x.t),cls=x.score>0?'p':x.score<0?'n':'';
+    const exp=x.score>0?'<b class="y">↑ '+(st.sym==='EUR/USD'?'EUR/USD sus':'bullish')+'</b>':x.score<0?'<b class="r">↓ '+(st.sym==='EUR/USD'?'EUR/USD jos':'bearish')+'</b>':'<b>neutru</b>';
+    let rx='';if(r){const ok=x.score&&Math.sign(r.pct)===Math.sign(x.score)&&Math.abs(r.pct)>.03;
+      rx='<span class="'+(r.pct>=0?'y':'r')+'">'+(r.pct>=0?'+':'')+r.pct.toFixed(2)+'%</span> în 1h'+(r.live?' (în curs)':'')+(x.score?(ok?' · confirmat':' · neconfirmat'):'')}
+    h+='<li><span class="dot '+cls+'"></span><div><a href="'+esc(safeUrl(x.url))+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a><small>'+esc(x.source)+' · '+ago(x.t)+(x.why&&x.why.length?' · '+esc(x.why.join(', ')):'')+'</small></div><div class="rx">'+exp+rx+'</div></li>';
+  }
+  if(!it.length)h+='<li><span></span><div class="note">Nicio știre relevantă în ultimele 3 zile.</div><span></span></li>';
+  P.innerHTML=h+'</ul>';
+}
+function renderCal(){
+  const P=$('#calP');let h='<h2>Calendar economic · '+(CUR[st.sym]||[]).join(' + ')+'</h2>';
+  if(!CUR[st.sym]){P.innerHTML=h+'<p class="note">Calendarul e filtrat doar pentru SPY, QQQ și EUR/USD.</p>';return}
+  const c=calItems();
+  if(!c){P.innerHTML=h+'<p class="note">'+(newsErr?'Calendarul nu a putut fi încărcat.':'Se încarcă…')+'</p>';return}
+  const now=Date.now()/1000,nx=c.find(e=>e.t>now);
+  h+='<p class="note">Evenimentele cu impact mediu și mare din săptămâna curentă (sursa ForexFactory), la ora ta locală.</p><div class="cal"><table><tr><th>Când</th><th></th><th>Eveniment</th><th class="n2">Prognoză</th><th class="n2">Anterior</th><th class="n2">Reacție 1h</th></tr>';
+  for(const e of c){const r=e.t<now?reaction(e.t):null;
+    h+='<tr class="'+(e.t<now?'past':e===nx?'next':'')+'"><td>'+dayHM(e.t)+'</td><td><span class="imp '+(e.impact==='High'?'High':'Medium')+'">'+esc(e.cur)+'</span></td><td class="ev">'+esc(e.title)+(e.actual?' <b>· '+esc(e.actual)+'</b>':'')+'</td><td class="n2">'+esc(e.forecast||'–')+'</td><td class="n2">'+esc(e.previous||'–')+'</td><td class="n2 '+(r?(r.pct>=0?'y':'r'):'')+'">'+(r?(r.pct>=0?'+':'')+r.pct.toFixed(2)+'%':e.t>now?until(e.t):'–')+'</td></tr>'}
+  if(!c.length)h+='<tr><td colspan="6" class="note">Niciun eveniment important săptămâna asta.</td></tr>';
+  P.innerHTML=h+'</table></div>';
+}
+setInterval(()=>{if(st.T){renderKpis();renderCal()}},30000);
+setInterval(async()=>{await loadNews();if(st.T)renderSide()},10*60000);
+
 /* ---------- chart ---------- */
 let dec=2;const fmt=p=>p==null||!isFinite(p)?'–':p.toFixed(dec);
 const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,
@@ -385,7 +507,8 @@ function draw(){
   ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);
   const a=st.A[st.view];if(!a)return;
   const ts=chart.timeScale(),pw=W-chart.priceScale('right').width(),ph=H-ts.height();
-  const X=i=>ts.logicalToCoordinate(i),Y=p=>ser.priceToCoordinate(p),xr=pw;
+  // logicalToCoordinate only handles whole bar indexes: interpolate fractional ones (future events)
+  const X=i=>{const f=Math.floor(i),x0=ts.logicalToCoordinate(f);if(i===f||x0==null)return x0;const x1=ts.logicalToCoordinate(f+1);return x1==null?x0:x0+(x1-x0)*(i-f)},Y=p=>ser.priceToCoordinate(p),xr=pw;
   ctx.save();ctx.beginPath();ctx.rect(0,0,pw,ph);ctx.clip();ctx.font='11px Inter,system-ui,sans-serif';ctx.textBaseline='middle';
   const box=(i0,i1,top,bot,fill,stroke,label,dash,lw)=>{const x0=X(i0),x1=i1==null?xr:X(i1),y0=Y(top),y1=Y(bot);if(x0==null||y0==null||y1==null||x1==null)return;
     ctx.fillStyle=fill;ctx.fillRect(x0,y0,x1-x0,y1-y0);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.setLineDash(dash||[]);ctx.strokeRect(x0+.5,y0+.5,x1-x0,y1-y0);ctx.setLineDash([]);ctx.lineWidth=1}
@@ -413,6 +536,10 @@ function draw(){
   if(L.liq){for(const q of liqs){const x0=X(q.from),y=Y(q.p);if(x0==null||y==null)continue;ctx.strokeStyle='#e0b0ff';ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(xr,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#e0b0ff';ctx.textAlign='right';ctx.fillText(q.k==='H'?'EQH · lichiditate':'EQL · lichiditate',xr-6,y+(q.k==='H'?-8:8))}
     for(const s of a.sweeps.slice(-3)){const x0=X(s.from),x1=X(s.i),y=Y(s.p);if(x0==null||y==null)continue;ctx.strokeStyle='rgba(224,176,255,.6)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle='#e0b0ff';ctx.textAlign='center';ctx.fillText('✕ sweep',x1,y+(s.d>0?10:-10))}}
+  if(L.news){const cal=calItems();if(cal){const last=a.b[n-1].t,s=TF[st.view].s;
+    for(const e of cal){if(e.impact!=='High')continue;const li=e.t>last?n-1+(e.t-last)/s:(e.t<a.b[0].t?null:idxAt(a.b,e.t));if(li==null)continue;const x=X(li);if(x==null||x<0||x>xr)continue;
+      ctx.strokeStyle='rgba(240,185,11,.55)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x,ph);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#f0b90b';const lbl=e.cur+' '+e.title.slice(0,22),right=x+ctx.measureText(lbl).width+8>xr;ctx.textAlign=right?'right':'left';ctx.fillText(lbl,right?x-4:x+4,34)}}}
   ctx.restore();
 }
 (function loop(){if(!document.hidden)draw();requestAnimationFrame(loop)})();
@@ -422,9 +549,9 @@ function show(){
   const a=st.A[st.view];if(!a){renderSide();return}const b=a.b;
   const mx=Math.max(...b.slice(-50).map(x=>x.c));dec=mx<20?5:2;
   ser.applyOptions({priceFormat:{type:'price',precision:dec,minMove:10**-dec}});
-  ser.setData(b.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));
-  const hasV=b.some(x=>x.v);vol.setData(hasV?b.map(x=>({time:x.t,value:x.v||0,color:x.c>=x.o?'rgba(38,166,154,.35)':'rgba(239,83,80,.35)'})):[]);
-  ser.setMarkers(st.layers.struct?a.piv.filter(p=>p.lab.length===2).map(p=>({time:b[p.i].t,position:p.k==='H'?'aboveBar':'belowBar',color:p.lab==='HH'||p.lab==='HL'?'#26a69a':'#ef5350',shape:'circle',size:0,text:p.lab})):[]);
+  ser.setData(b.map(x=>({time:lt(x.t),open:x.o,high:x.h,low:x.l,close:x.c})));
+  const hasV=b.some(x=>x.v);vol.setData(hasV?b.map(x=>({time:lt(x.t),value:x.v||0,color:x.c>=x.o?'rgba(38,166,154,.35)':'rgba(239,83,80,.35)'})):[]);
+  ser.setMarkers(st.layers.struct?a.piv.filter(p=>p.lab.length===2).map(p=>({time:lt(b[p.i].t),position:p.k==='H'?'aboveBar':'belowBar',color:p.lab==='HH'||p.lab==='HL'?'#26a69a':'#ef5350',shape:'circle',size:0,text:p.lab})):[]);
   lines.forEach(l=>ser.removePriceLine(l));lines=[];
   const D=st.M[st.mode],P=D&&D.plan;
   if(P&&st.layers.plan){const add=(price,color,title,style=0)=>lines.push(ser.createPriceLine({price,color,title,lineWidth:1,lineStyle:style,axisLabelVisible:true}));
@@ -448,17 +575,19 @@ function mtfBox(){
 function card(m){
   const D=st.M[m],M=MODES[m];
   if(!D)return'<div class="card" data-m="'+m+'"><h3><span>'+M.name+'</span></h3><p class="note">Nu există date.</p></div>';
-  const col=D.v==='BUY'?'var(--up)':D.v==='SELL'?'var(--dn)':'var(--hold)',P=D.plan;
+  const F=finalize(m),col=F.v==='BUY'?'var(--up)':F.v==='SELL'?'var(--dn)':'var(--hold)',P=D.plan;
+  const notes=F.notes.length?'<ul class="notes">'+F.notes.map(n=>'<li class="'+n[0]+'">'+esc(n[1])+'</li>').join('')+'</ul>':'';
   const rows=D.steps.map(k=>'<li class="'+(k.ok?'ok':k.part?'pt':'no')+'"><span class="ic">'+(k.ok?'✓':k.part?'◐':'✗')+'</span><span>'+k.t+'<small>'+k.info+'</small></span><span class="w">'+(k.ok?k.w:k.part?1:0)+'/'+k.w+'</span></li>').join('');
   const plan=P?'<div class="plan"><span>'+(P.live?'Intrare (piață)':'Intrare limită')+'</span><span>'+fmt(P.entry)+'</span><span>Stop loss</span><span>'+fmt(P.sl)+'</span><span>Take profit 1</span><span>'+fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1)+'</span><span>Take profit 2 (TF mare)</span><span>'+fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1)+'</span></div>':'';
-  return'<div class="card'+(st.mode===m?' active':'')+'" data-m="'+m+'" tabindex="0"><h3><span>'+M.name+' · intrare '+TF[M.tf].l+' · bias '+M.bias.map(t=>TF[t].l).join('+')+'</span><span>'+Math.round(D.score/D.max*100)+'%</span></h3>'+
-   '<div class="verdict v-'+D.v+'">'+D.v+'</div><div class="meter"><i style="width:'+(D.score/D.max*100)+'%;background:'+col+'"></i></div>'+
-   '<p class="sum"></p><ol class="steps">'+rows+'</ol>'+plan+'</div>';
+  return'<div class="card'+(st.mode===m?' active':'')+'" data-m="'+m+'" tabindex="0"><h3><span>'+M.name+' · intrare '+TF[M.tf].l+' · bias '+M.bias.map(t=>TF[t].l).join('+')+'</span><span>'+F.conf+'%</span></h3>'+
+   '<div class="verdict v-'+F.v+'">'+F.v+'</div><div class="meter"><i style="width:'+F.conf+'%;background:'+col+'"></i></div>'+
+   '<p class="sum"></p>'+notes+'<ol class="steps">'+rows+'</ol>'+plan+'</div>';
 }
 function renderSide(){
   const s=$('#side');
-  s.innerHTML=mtfBox()+card('intraday')+card('swing')+'<p class="note">Model de intrare: direcția de pe TF mare → prețul ajunge într-o zonă (OB/FVG) de pe TF mare → CHoCH/BOS pe TF de intrare → intrare în OB/FVG de pe TF mic → țintă pe lichiditatea de pe TF mare. BUY/SELL doar dacă primii 3 pași sunt îndepliniți și scorul e cel puțin 7 din 9.<br><br>Nota OB (A/B/C): displacement cu FVG, a luat lichiditate, în discount/premium, nemitigat (câte 1p) și în interiorul unei zone de pe TF mare (2p). A ≥ 4p, B 2–3p, C sub 2p, ignorat în decizie. Nu este sfat de investiții.</p>';
+  s.innerHTML=mtfBox()+card('intraday')+card('swing')+'<p class="note">Model de intrare: direcția de pe TF mare → prețul ajunge într-o zonă (OB/FVG) de pe TF mare → CHoCH/BOS pe TF de intrare → intrare în OB/FVG de pe TF mic → țintă pe lichiditatea de pe TF mare. BUY/SELL doar dacă primii 3 pași sunt îndepliniți și scorul e cel puțin 7 din 9. Știrile ajustează încrederea (+10% dacă susțin direcția, −15% dacă sunt contra), iar la Intraday o știre majoră în ±30 min impune HOLD.<br><br>Nota OB (A/B/C): displacement cu FVG, a luat lichiditate, în discount/premium, nemitigat (câte 1p) și în interiorul unei zone de pe TF mare (2p). A ≥ 4p, B 2–3p, C sub 2p, ignorat în decizie. Nu este sfat de investiții.</p>';
   for(const m of['intraday','swing']){const D=st.M[m],el=s.querySelector('.card[data-m="'+m+'"] .sum');if(D&&el)el.textContent=D.sum}
+  renderKpis();renderNews();renderCal();
 }
 
 /* ---------- load ---------- */
@@ -468,15 +597,16 @@ async function loadAll(){
   status('Se încarcă '+st.sym+'…');$('#refresh').disabled=true;
   try{
     const A={},errs=[];
+    const np=loadNews();
     await Promise.all(ORDER.map(async t=>{try{const b=await fetchBars(st.sym,t);if(b.length<60)throw new Error('prea puține lumânări');const a=analyze(b,SWL[t]);a.tf=t;A[t]=a}catch(e){errs.push(TF[t].l+': '+e.message)}}));
-    gradeAll(A);
+    await np;gradeAll(A);
     st.A=A;st.T=mtf(A);st.M={intraday:decideMode(A,'intraday'),swing:decideMode(A,'swing')};
     if(!A[st.view])st.view=ORDER.find(t=>A[t])||st.view;
     show();
     const a=A[st.view];
-    const last=a?new Date(a.b[a.n-1].t*1000).toISOString().slice(0,16).replace('T',' '):'–';
+    const last=a?dayHM(a.b[a.n-1].t):'–';
     if(errs.length)status(errs.join(' · '),true);
-    else status((st.demo?'DATE DEMO (generate, nu reale)':'Sursa: Twelve Data')+' · ultima lumânare '+last+' (ora bursei) · actualizat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
+    else status((st.demo?'DATE DEMO (generate, nu reale)':'Sursa: Twelve Data')+' · ultima lumânare '+last+' (ora ta locală)'+(NEWS?' · știri actualizate '+ago(NEWS.updated):'')+' · actualizat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
   }finally{$('#refresh').disabled=false}
 }
 
