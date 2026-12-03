@@ -43,7 +43,7 @@ ECB = "https://www.ecb.europa.eu/rss/press.html"
 FF = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 MEGA = r"nvidia|apple|microsoft|amazon|alphabet|google|meta|tesla|broadcom"
-FEDW = r"\bfed\b|fomc|federal reserve|jerome powell|fed chair\w*|powell (?:says|said|signals|warns|hints|testif\w*|speech|remarks)"
+FEDW = r"\bfed\b|fomc|federal reserve|jerome powell|kevin warsh|\bwarsh\b|fed chair\w*|powell (?:says|said|signals|warns|hints|testif\w*|speech|remarks)"
 ECBW = r"european central bank|lagarde|\becb (?:rate|rates|policy|president|hike|hikes|cut|cuts|holds|decision|meeting|officials?|warns?|says|minutes|chief|governing|board member|'s)"
 MACRO_US = FEDW + r"|inflation|\bcpi\b|\bpce\b|\bppi\b|payrolls|jobs report|nonfarm|jobless claims|treasury|yields|recession|tariff|\bgdp\b"
 
@@ -85,7 +85,7 @@ HIGHS = r"|(?:fresh|new|record) [\w-]*\s?highs?|(?:hits?|tests?|reach\w*|at|to|n
 LOWS = r"|(?:fresh|new) [\w-]*\s?lows?|(?:hits?|tests?|reach\w*|at|to|near) (?:a |its |fresh |new )?[\w-]*\s?(?:\d+-\w+\s)?lows?|lowest|under pressure"
 UP = r"rall(?:y|ies|ied)|surges?|surged|gains?|gained|rises?|rose|climbs?|climbed|records?|jumps?|jumped|rebounds?|rebounded|higher|soars?|soared|advances?|strengthens?|firms?"
 DOWN = r"falls?|fell|drops?|dropped|slides?|slid|tumbles?|tumbled|sinks?|sank|plunges?|plunged|sell-?offs?|slumps?|slumped|loses?|lost|lower|retreats?|retreated|declines?|declined|slips?|slipped|weakens?|weakened|sheds?"
-CB_US = r"fed|fomc|federal reserve|fed's|fed officials?|jerome powell|powell"
+CB_US = r"fed|fomc|federal reserve|fed's|fed officials?|fed chair\w*|jerome powell|powell|kevin warsh|warsh"
 CB_EU = r"ecb|lagarde|european central bank|ecb's"
 HAWK = r"hikes?|hiking|hawkish|higher for longer|raises? rates|rate increases?|tighten\w*|no rush to cut|delay\w* (?:rate )?cuts|fewer cuts|pushes? back on (?:rate )?cuts|holds? rates (?:steady|high)"
 DOVE = r"cuts?|cutting|dovish|lower rates|easing|eases|signals? cuts?"
