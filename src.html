@@ -129,15 +129,43 @@ const cache=new Map();
 
 /* ---------- date ---------- */
 function parseT(s){const m=s.match(/(\d+)-(\d+)-(\d+)(?:[ T](\d+):(\d+)(?::(\d+))?)?/);return Date.UTC(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0))/1000}
+const TTL={'15min':120,'1h':300,'4h':900,'1day':1800,'1week':3600};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let gate=Promise.resolve();
+// keep at most 7 requests in any 60 s window (free plan allows 8/min), shared between tabs
+function slot(){
+  const run=async()=>{
+    for(;;){
+      let calls=[];try{calls=JSON.parse(store.get('td_calls')||'[]')}catch(e){}
+      calls=calls.filter(t=>Date.now()-t<61000);
+      if(calls.length<7){calls.push(Date.now());store.set('td_calls',JSON.stringify(calls));return}
+      const wait=61000-(Date.now()-calls[0]);
+      status('Limita Twelve Data: 8 cereri pe minut. Continui în '+Math.ceil(wait/1000)+' s…');
+      await sleep(Math.min(wait,1000));
+    }
+  };
+  const p=gate.then(run);gate=p.catch(()=>{});return p;
+}
 async function fetchBars(sym,iv){
-  const ck=sym+'|'+iv+'|'+(st.demo?'d':'l');const c=cache.get(ck);
-  if(c&&Date.now()-c.t<60000)return c.b;
+  const ck=sym+'|'+iv+'|'+(st.demo?'d':'l');
+  let c=cache.get(ck);
+  if(!c&&!st.demo){try{const raw=store.get('tdc:'+sym+'|'+iv);if(raw){const o=JSON.parse(raw);c={t:o.t,b:o.b.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]}))};cache.set(ck,c)}}catch(e){}}
+  const age=c?(Date.now()-c.t)/1000:Infinity;
+  if(c&&(age<TTL[iv]&&!(st.force&&age>60)))return c.b;
   let b;
   if(st.demo){b=demoBars(sym,iv)}else{
     const u='https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(sym)+'&interval='+iv+'&outputsize=500&order=asc&apikey='+encodeURIComponent(st.key);
-    const r=await fetch(u);const j=await r.json();
-    if(j.status==='error'||!j.values)throw new Error(j.message||('Eroare HTTP '+r.status));
+    let j,r;
+    for(let tries=0;;tries++){
+      await slot();
+      r=await fetch(u);j=await r.json();
+      const limited=j.code===429||/credits|limit/i.test(j.message||'');
+      if(limited&&tries<2){status('Limita pe minut a fost atinsă. Reîncerc automat în 60 s…');store.set('td_calls',JSON.stringify(Array(7).fill(Date.now())));continue}
+      break;
+    }
+    if(j.status==='error'||!j.values){if(c)return c.b;throw new Error(j.message||('Eroare HTTP '+r.status))}
     b=j.values.map(v=>({t:parseT(v.datetime),o:+v.open,h:+v.high,l:+v.low,c:+v.close,v:v.volume!=null?+v.volume:null}));
+    try{store.set('tdc:'+sym+'|'+iv,JSON.stringify({t:Date.now(),b:b.map(x=>[x.t,x.o,x.h,x.l,x.c,x.v])}))}catch(e){}
   }
   cache.set(ck,{t:Date.now(),b});return b;
 }
@@ -378,7 +406,7 @@ document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.da
 $('#side').onclick=e=>{const c=e.target.closest('.card');if(c)setMode(c.dataset.m)};
 $('#side').onkeydown=e=>{const c=e.target.closest('.card');if(c&&e.key==='Enter')setMode(c.dataset.m)};
 $('#tf').onchange=async e=>{st.tf[st.mode]=e.target.value;status('Se încarcă…');try{await loadMode(st.mode);show();status('Timeframe schimbat pe '+TF[e.target.value].l)}catch(err){status(err.message,true)}};
-$('#refresh').onclick=()=>{cache.clear();loadAll()};
+$('#refresh').onclick=async()=>{st.force=true;try{await loadAll()}finally{st.force=false}};
 $('#keyBtn').onclick=()=>{$('#keyIn').value=st.key;$('#dlg').showModal()};
 $('#keyForm').onsubmit=()=>{const k=$('#keyIn').value.trim();if(k){st.key=k;st.demo=false;store.set('td_key',k);store.set('td_demo','0');cache.clear();loadAll()}};
 $('#demoBtn').onclick=()=>{st.demo=true;store.set('td_demo','1');$('#dlg').close();cache.clear();loadAll()};
