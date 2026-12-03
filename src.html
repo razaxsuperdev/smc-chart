@@ -54,6 +54,14 @@ td.n,th.n{text-align:right;width:44px;white-space:nowrap}
 .plan span:nth-child(odd){color:var(--mute)}
 .plan span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .note{font-size:12px;color:var(--mute)}
+.verdict.sm{font-size:24px}
+.mtf{cursor:default}
+td.n2,th.n2{text-align:right;white-space:nowrap}
+.steps{list-style:none;margin:0;padding:0;font-size:13px}
+.steps li{display:grid;grid-template-columns:18px 1fr auto;gap:6px;padding:5px 0;border-top:1px solid var(--line)}
+.steps small{display:block;color:var(--mute);font-size:12px}
+.steps .ic{font-weight:700}.steps .ok .ic{color:var(--up)}.steps .no .ic{color:#5d606b}.steps .pt .ic{color:var(--hold)}
+.steps .w{color:var(--mute);font-variant-numeric:tabular-nums}
 #status{font-size:12px;color:var(--mute);padding:4px 12px;border-top:1px solid var(--line);background:var(--pane)}
 #status.err{color:var(--dn)}
 dialog{background:var(--pane);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:440px;width:calc(100% - 32px)}
@@ -92,6 +100,7 @@ dialog a{color:#5b8cff}
     <div id="legend"></div>
     <div id="layers">
       <label><input type="checkbox" data-l="struct" checked>Structură</label>
+      <label><input type="checkbox" data-l="htf" checked>Zone TF mare</label>
       <label><input type="checkbox" data-l="ob" checked>Order Blocks</label>
       <label><input type="checkbox" data-l="fvg" checked>FVG</label>
       <label><input type="checkbox" data-l="liq" checked>Lichiditate</label>
@@ -123,8 +132,7 @@ dialog a{color:#5b8cff}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const TF={'15min':{l:'15m',htf:'1h',s:900},'1h':{l:'1h',htf:'4h',s:3600},'4h':{l:'4h',htf:'1day',s:14400},'1day':{l:'1D',htf:'1week',s:86400},'1week':{l:'1W',s:604800}};
-const MODES={intraday:{tf:'15min',name:'Intraday'},swing:{tf:'4h',name:'Swing'}};
-const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',tf:{intraday:'15min',swing:'4h'},key:store.get('td_key')||'',demo:store.get('td_demo')==='1',res:{},layers:{struct:1,ob:1,fvg:1,liq:1,pd:1,plan:1}};
+const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',view:'15min',key:store.get('td_key')||'',demo:store.get('td_demo')==='1',A:{},M:{},T:null,layers:{struct:1,ob:1,fvg:1,liq:1,pd:1,plan:1,htf:1}};
 const cache=new Map();
 
 /* ---------- date ---------- */
@@ -169,17 +177,26 @@ async function fetchBars(sym,iv){
   }
   cache.set(ck,{t:Date.now(),b});return b;
 }
+const demoBase={};
 function demoBars(sym,iv){
-  let seed=[...(sym+iv)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
-  const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
-  const base=sym.includes('/')?1.08:sym==='QQQ'?510:590, vol=base*(sym.includes('/')?0.0012:0.0025)*Math.sqrt(TF[iv].s/3600);
-  const step=TF[iv].s,now=Math.floor(Date.now()/1000/step)*step,out=[];let p=base,drift=0;
-  for(let i=0;i<500;i++){
-    if(i%60===0)drift=(rnd()-.5)*vol*0.5;
-    const o=p,c=o+drift+(rnd()-.5)*vol*2,h=Math.max(o,c)+rnd()*vol,l=Math.min(o,c)-rnd()*vol;
-    out.push({t:now-(499-i)*step,o,h,l,c,v:sym.includes('/')?null:Math.round(1e6*(0.5+rnd()))});p=c;
+  // one 15m price path, aggregated to the higher timeframes, so every TF agrees
+  if(!demoBase[sym]){
+    let seed=[...sym].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
+    const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+    const fx=sym.includes('/'),base=fx?1.08:sym==='QQQ'?510:590,v=fx?0.0006:0.0012;
+    const N=96*500,now=Math.floor(Date.now()/900000)*900,out=[];let p=base,drift=0,dr2=0;
+    for(let i=0;i<N;i++){
+      if(i%2000===0)dr2=(rnd()-.5)*v*0.08;
+      if(i%150===0)drift=(rnd()-.5)*v*0.4;
+      const o=p,c=o*Math.exp(drift+dr2+(rnd()-.5)*v*2),h=Math.max(o,c)*(1+rnd()*v*.8),l=Math.min(o,c)*(1-rnd()*v*.8);
+      out.push({t:now-(N-1-i)*900,o,h,l,c,v:fx?null:Math.round(2e5*(0.5+rnd()))});p=c;
+    }
+    demoBase[sym]=out;
   }
-  return out;
+  const step=TF[iv].s,m=new Map();
+  for(const x of demoBase[sym]){const k=Math.floor(x.t/step)*step,g=m.get(k);
+    if(!g)m.set(k,{t:k,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v});else{g.h=Math.max(g.h,x.h);g.l=Math.min(g.l,x.l);g.c=x.c;if(x.v!=null)g.v+=x.v}}
+  return[...m.values()].slice(-500);
 }
 
 /* ---------- SMC analysis ---------- */
@@ -246,50 +263,107 @@ function analyze(b,L){
   return{b,n,atr,piv,ev,obs,fvg,sweeps,liq,trend,range:{lo,hi,i:ri}};
 }
 
-function decide(a,h){
-  const {b,n}=a,x=b[n-1],c=x.c,A=a.atr[n-1],R=a.range,pos=(c-R.lo)/((R.hi-R.lo)||1);
-  const recent=(i,w)=>i>=n-w;
-  const activeOB=a.obs.filter(o=>o.end==null),openF=a.fvg.filter(f=>f.end==null&&f.i>n-150);
-  const atPOI=d=>{const z=[...activeOB.filter(o=>o.d===d),...openF.filter(f=>f.d===d)];
-    return z.find(o=>{for(let k=n-3;k<n;k++){const y=b[k];if(d>0?(y.l<=o.top+A*.1&&y.c>=o.bot):(y.h>=o.bot-A*.1&&y.c<=o.top))return true}return false})};
-  const lastEv=a.ev[a.ev.length-1];
-  const chochRecent=d=>a.ev.some(e=>e.d===d&&recent(e.to,30)&&e.type==='CHoCH')||(lastEv&&lastEv.d===d&&recent(lastEv.to,15));
-  const sweep=d=>a.sweeps.find(s=>s.d===d&&recent(s.i,12));
-  const crit=[
-    {t:'Bias pe timeframe mare ('+TF[h.tf].l+')',w:2,bu:h.a.trend===1,be:h.a.trend===-1},
-    {t:'Structură pe '+TF[a.tf].l,w:1,bu:a.trend===1,be:a.trend===-1},
-    {t:'CHoCH/BOS recent în direcție',w:1,bu:chochRecent(1),be:chochRecent(-1)},
-    {t:'Preț în discount / premium',w:1,bu:pos<0.5,be:pos>0.5},
-    {t:'Reacție la OB sau FVG',w:2,bu:!!atPOI(1),be:!!atPOI(-1)},
-    {t:'Lichiditate luată (sweep)',w:1,bu:!!sweep(1),be:!!sweep(-1)},
-  ];
-  const max=crit.reduce((s,k)=>s+k.w,0),bu=crit.reduce((s,k)=>s+(k.bu?k.w:0),0),be=crit.reduce((s,k)=>s+(k.be?k.w:0),0);
-  let v='HOLD';
-  if(bu>=5&&bu-be>=3&&h.a.trend!==-1)v='BUY';else if(be>=5&&be-bu>=3&&h.a.trend!==1)v='SELL';
-  const d=v==='BUY'?1:v==='SELL'?-1:(bu>be?1:be>bu?-1:h.a.trend||0);
-  const score=v==='BUY'?bu:v==='SELL'?be:Math.max(bu,be);
-  // plan
-  let plan=null;
-  if(d!==0){
-    const poi=atPOI(d)||[...activeOB,...openF].filter(o=>o.d===d&&(d>0?o.top<c:o.bot>c)).sort((p,q)=>d>0?q.top-p.top:p.bot-q.bot)[0];
-    const live=v!=='HOLD';
-    const entry=live?c:poi?(d>0?poi.top:poi.bot):null;
-    if(entry!=null){
-      const sws=a.piv.filter(p=>p.k===(d>0?'L':'H')&&p.i>n-60).map(p=>p.p);
-      let sl=d>0?Math.min(poi?poi.bot:Infinity,...sws.filter(p=>p<entry).slice(-1))-A*.2:Math.max(poi?poi.top:-Infinity,...sws.filter(p=>p>entry).slice(-1))+A*.2;
-      if(!isFinite(sl))sl=entry-d*A*1.5;
-      const tg=a.piv.filter(p=>p.k===(d>0?'H':'L')&&(d>0?p.p>entry:p.p<entry)).map(p=>p.p).concat(a.liq.filter(l=>l.k===(d>0?'H':'L')).map(l=>l.p),[d>0?R.hi:R.lo]).filter(p=>d>0?p>Math.max(entry,c)+A*.3:p<Math.min(entry,c)-A*.3).sort((p,q)=>d*(p-q));
-      const tp1=tg[0]??entry+d*Math.abs(entry-sl)*2,tp2=tg.find(p=>d*(p-tp1)>A*.5)??entry+d*Math.abs(entry-sl)*3;
-      plan={d,live,entry,sl,tp1,tp2,rr:Math.abs(tp1-entry)/Math.abs(entry-sl),poi};
+/* ---------- multi-timeframe ---------- */
+const ORDER=['1day','4h','1h','15min'];
+const WT={'1day':3,'4h':2,'1h':1.5,'15min':1};
+const SWL={'1day':3,'4h':4,'1h':5,'15min':5};
+const higher=tf=>ORDER.slice(0,ORDER.indexOf(tf));
+const posIn=(R,p)=>(p-R.lo)/((R.hi-R.lo)||1);
+const ovl=(a,b)=>a.bot<=b.top&&b.bot<=a.top;
+const arrow=t=>t>0?'↑':t<0?'↓':'→';
+const dirName=d=>d>0?'bullish':d<0?'bearish':'neutru';
+function zonesOf(a,tf){
+  if(!a._z)a._z=[...a.obs.filter(o=>o.end==null).map(o=>Object.assign(o,{kind:'OB',tf})),...a.fvg.filter(f=>f.end==null).map(f=>Object.assign(f,{kind:'FVG',tf}))];
+  return a._z;
+}
+// a zone exists once the candle that confirms it has closed
+function zoneTime(z,A){const a=A[z.tf];return a.b[Math.min(a.n-1,z.kind==='OB'?z.made:z.i+1)].t+TF[z.tf].s}
+function gradeAll(A){
+  for(const tf of ORDER){const a=A[tf];if(!a)continue;
+    const hs=higher(tf).filter(t=>A[t]),bt=hs[hs.length-1];
+    for(const o of a.obs){
+      let s=0;const why=[];
+      if(a.fvg.some(f=>f.d===o.d&&f.i>=o.i&&f.i<=o.made)){s++;why.push('displacement cu FVG')}
+      if(a.sweeps.some(w=>w.d===o.d&&w.i>=o.i-6&&w.i<=o.i+2)||a.piv.some(p=>p.k===(o.d>0?'L':'H')&&p.i<o.i&&p.i>=o.i-30&&(o.d>0?o.bot<p.p:o.top>p.p))){s++;why.push('a luat lichiditate')}
+      const pp=posIn(bt?A[bt].range:a.range,(o.top+o.bot)/2);
+      if(o.d>0?pp<.5:pp>.5){s++;why.push(o.d>0?'în discount':'în premium')}
+      if(o.touch==null){s++;why.push('nemitigat')}
+      const nest=hs.find(t=>zonesOf(A[t],t).some(z=>z.d===o.d&&ovl(z,o)));
+      if(nest){s+=2;why.push('în zonă '+TF[nest].l)}
+      o.score=s;o.grade=s>=4?'A':s>=2?'B':'C';o.why=why;
     }
   }
+}
+function mtf(A){
+  const rows=ORDER.filter(t=>A[t]).map(t=>{const a=A[t],c=a.b[a.n-1].c,e=a.ev[a.ev.length-1];return{t,trend:a.trend,ev:e,ago:e?a.n-1-e.to:null,pos:posIn(a.range,c)}});
+  const tot=rows.reduce((s,r)=>s+WT[r.t],0)||1,sc=rows.reduce((s,r)=>s+WT[r.t]*r.trend,0)/tot,sg=Math.sign(Math.round(sc*5));
+  const aligned=rows.filter(r=>r.trend===sg&&sg!==0).length;
+  const label=sc>=.6?'Bullish puternic':sc>=.2?'Bullish':sc<=-.6?'Bearish puternic':sc<=-.2?'Bearish':'Neutru / range';
+  return{rows,sc,aligned,label,d:sc>=.2?1:sc<=-.2?-1:0};
+}
+const MODES={intraday:{tf:'15min',bias:['1h','4h'],lb:48,name:'Intraday'},swing:{tf:'4h',bias:['1day'],lb:30,name:'Swing'}};
+function decideMode(A,m){
+  const M=MODES[m],E=A[M.tf];if(!E)return null;
+  const bias=M.bias.filter(t=>A[t]);
+  const bw=bias.length?bias.reduce((s,t)=>s+WT[t]*A[t].trend,0)/bias.reduce((s,t)=>s+WT[t],0):0;
+  const d=bw>=.5?1:bw<=-.5?-1:0;
+  const b=E.b,n=E.n,c=b[n-1].c,AT=E.atr[n-1];
+  const zdesc=z=>TF[z.tf].l+' '+z.kind+(z.kind==='OB'?' '+z.grade:'')+' '+fmt(z.bot)+'–'+fmt(z.top);
+  const steps=[];
+  steps.push({t:'Direcție comună pe TF mare',w:2,ok:d!==0,info:bias.map(t=>TF[t].l+' '+arrow(A[t].trend)).join(' · ')});
+  // HTF point of interest touched recently
+  const hz=higher(M.tf).filter(t=>A[t]).flatMap(t=>zonesOf(A[t],t)).filter(z=>z.d===d&&(z.kind==='FVG'||z.grade!=='C'));
+  let poiH=null,touchK=null;
+  if(d)for(let k=n-1;k>=Math.max(0,n-M.lb)&&!poiH;k--){const y=b[k];
+    const z=hz.find(z=>zoneTime(z,A)<=y.t&&y.l<=z.top&&y.h>=z.bot);if(z){poiH=z;touchK=k}}
+  const posB=bias.length?posIn(A[bias[0]].range,c):.5,inPD=d>0?posB<.5:d<0?posB>.5:false;
+  steps.push({t:'Preț într-o zonă de pe TF mare',w:2,ok:!!poiH,part:!poiH&&inPD,info:poiH?zdesc(poiH):inPD?(d>0?'doar în discount':'doar în premium')+' pe '+TF[bias[0]].l:'încă nu'});
+  const from=touchK??n-20;
+  const conf=E.ev.filter(e=>e.d===d&&e.to>=from).pop();
+  steps.push({t:'Confirmare pe '+TF[M.tf].l+' (CHoCH/BOS)',w:2,ok:!!conf,info:conf?conf.type+' '+arrow(d)+' acum '+(n-1-conf.to)+' lumânări':'încă nu'});
+  const lz=zonesOf(E,M.tf).filter(z=>z.d===d&&(z.kind==='FVG'||z.grade!=='C'));
+  const dist=z=>d>0?c-z.top:z.bot-c;
+  const ez=lz.filter(z=>(d>0?z.bot<=c:z.top>=c)&&dist(z)<=AT).sort((p,q)=>(p.kind==='OB'?-AT:0)+dist(p)-((q.kind==='OB'?-AT:0)+dist(q)))[0];
+  steps.push({t:'Zonă de intrare pe '+TF[M.tf].l+' (OB/FVG)',w:1,ok:!!ez,info:ez?zdesc(ez):'nicio zonă aproape de preț'});
+  const sw=E.sweeps.filter(s=>s.d===d&&s.i>=n-M.lb).pop();
+  steps.push({t:'Lichiditate luată înainte (sweep)',w:1,ok:!!sw,info:sw?(d>0?'sell-side':'buy-side')+' la '+fmt(sw.p):'nu'});
+  // plan
+  let plan=null;
+  if(d){
+    const nextH=hz.filter(z=>d>0?z.top<c:z.bot>c).sort((p,q)=>d>0?q.top-p.top:p.bot-q.bot)[0];
+    const poi=ez||(!poiH&&nextH)||lz.filter(z=>d>0?z.top<c:z.bot>c).sort((p,q)=>dist(p)-dist(q))[0]||poiH;
+    const live=!!(poiH&&conf&&ez);
+    const entry=live?c:poi?(d>0?Math.min(poi.top,c):Math.max(poi.bot,c)):null;
+    if(entry!=null){
+      // stop just beyond the entry zone; without a zone, beyond the nearest swing
+      const sws=E.piv.filter(p=>p.k===(d>0?'L':'H')&&p.i>n-60&&(d>0?p.p<entry:p.p>entry)).map(p=>p.p);
+      const nsw=sws.length?(d>0?Math.max(...sws):Math.min(...sws)):null;
+      let sl=poi?(d>0?poi.bot:poi.top):nsw;
+      if(poi&&nsw!=null&&Math.abs(nsw-sl)<AT*.5&&d*(sl-nsw)>0)sl=nsw;
+      sl=sl==null?entry-d*AT*1.5:sl-d*AT*.2;
+      if(d*(entry-sl)<AT*.3)sl=entry-d*AT*.3;
+      const ref=d>0?Math.max(entry,c)+AT*.3:Math.min(entry,c)-AT*.3,beyond=p=>d>0?p>ref:p<ref,srt=(p,q)=>d*(p-q);
+      const liqOf=a=>a.piv.filter(p=>p.k===(d>0?'H':'L')).map(p=>p.p).concat(a.liq.filter(l=>l.k===(d>0?'H':'L')).map(l=>l.p),[d>0?a.range.hi:a.range.lo]);
+      const t1=liqOf(E).filter(beyond).sort(srt),risk=Math.abs(entry-sl);
+      const tp1=t1[0]??entry+d*risk*2;
+      const bt=bias.length?A[bias[0]]:E;
+      const t2=liqOf(bt).filter(p=>beyond(p)&&d*(p-tp1)>AT*.5&&Math.abs(p-entry)<=risk*8).sort(srt);
+      const tp2=t2[0]??t1.find(p=>d*(p-tp1)>AT*.5)??(d>0?Math.max(entry+risk*3,tp1+AT):Math.min(entry-risk*3,tp1-AT));
+      plan={d,live,entry,sl,tp1,tp2,rr1:Math.abs(tp1-entry)/risk,rr2:Math.abs(tp2-entry)/risk,poi};
+    }
+  }
+  steps.push({t:'Țintă pe lichiditate TF mare, R:R ≥ 2',w:1,ok:!!(plan&&plan.rr2>=2),info:plan?'TP2 '+fmt(plan.tp2)+' · R:R 1:'+plan.rr2.toFixed(1):'–'});
+  const max=steps.reduce((s,k)=>s+k.w,0),score=steps.reduce((s,k)=>s+(k.ok?k.w:k.part?1:0),0);
+  const core=steps[0].ok&&steps[1].ok&&steps[2].ok;
+  const v=d&&core&&score>=7?(d>0?'BUY':'SELL'):'HOLD';
   let sum;
-  if(v==='BUY')sum='Setup bullish: '+crit.filter(k=>k.bu).map(k=>k.t.toLowerCase()).slice(0,3).join(', ')+'.';
-  else if(v==='SELL')sum='Setup bearish: '+crit.filter(k=>k.be).map(k=>k.t.toLowerCase()).slice(0,3).join(', ')+'.';
-  else sum=d>0?'Înclinație bullish, dar confirmările nu ajung. '+(plan?'De urmărit: reacție în zona '+fmt(plan.poi.bot)+'–'+fmt(plan.poi.top)+'.':'')
-    :d<0?'Înclinație bearish, dar confirmările nu ajung. '+(plan?'De urmărit: reacție în zona '+fmt(plan.poi.bot)+'–'+fmt(plan.poi.top)+'.':'')
-    :'Semnale contradictorii, fără setup clar.';
-  return{v,bu,be,max,score,crit,plan,sum,pos};
+  if(!d)sum='Timeframe-urile mari nu au o direcție comună ('+steps[0].info+'). Fără tranzacție până se aliniază.';
+  else if(v!=='HOLD')sum='Bias '+dirName(d)+', prețul a reacționat în '+steps[1].info+' și a confirmat cu '+conf.type+' pe '+TF[M.tf].l+'.'+(plan&&!plan.live?' Prețul s-a îndepărtat: intrare cu ordin limită la retragere, la '+fmt(plan.entry)+'.':'');
+  else if(!poiH){const nz=hz.filter(z=>d>0?z.top<c:z.bot>c).sort((p,q)=>d>0?q.top-p.top:p.bot-q.bot)[0];
+    sum='Bias '+dirName(d)+'. Aștept ca prețul să ajungă într-o zonă de pe TF mare'+(nz?': '+zdesc(nz)+'.':'.');}
+  else if(!conf)sum='Prețul e în '+zdesc(poiH)+'. Aștept CHoCH '+arrow(d)+' pe '+TF[M.tf].l+' ca să confirme.';
+  else sum='Setup '+dirName(d)+' aproape gata. Lipsește: '+steps.filter(s=>!s.ok).map(s=>s.t.toLowerCase()).join(', ')+'.';
+  return{v,d,steps,score,max,plan,sum};
 }
 
 /* ---------- chart ---------- */
@@ -303,17 +377,18 @@ const vol=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume
 chart.priceScale('vol').applyOptions({scaleMargins:{top:.85,bottom:0}});
 let lines=[];
 
-const cv=$('#ov'),ctx=cv.getContext('2d');let cur=null;
+const cv=$('#ov'),ctx=cv.getContext('2d');
+function idxAt(b,t){let lo=0,hi=b.length-1;if(t<=b[0].t)return 0;if(t>b[hi].t)return null;while(lo<hi){const m=lo+hi>>1;if(b[m].t<t)lo=m+1;else hi=m}return lo}
 function draw(){
   const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;
   if(cv.width!==W*r||cv.height!==H*r){cv.width=W*r;cv.height=H*r}
   ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);
-  if(!cur)return;
-  const a=cur.a,ts=chart.timeScale(),pw=W-chart.priceScale('right').width(),ph=H-ts.height();
+  const a=st.A[st.view];if(!a)return;
+  const ts=chart.timeScale(),pw=W-chart.priceScale('right').width(),ph=H-ts.height();
   const X=i=>ts.logicalToCoordinate(i),Y=p=>ser.priceToCoordinate(p),xr=pw;
   ctx.save();ctx.beginPath();ctx.rect(0,0,pw,ph);ctx.clip();ctx.font='11px Inter,system-ui,sans-serif';ctx.textBaseline='middle';
-  const box=(i0,i1,top,bot,fill,stroke,label)=>{const x0=X(i0),x1=i1==null?xr:X(i1),y0=Y(top),y1=Y(bot);if(x0==null||y0==null||y1==null||x1==null)return;
-    ctx.fillStyle=fill;ctx.fillRect(x0,y0,x1-x0,y1-y0);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(x0+.5,y0+.5,x1-x0,y1-y0)}
+  const box=(i0,i1,top,bot,fill,stroke,label,dash,lw)=>{const x0=X(i0),x1=i1==null?xr:X(i1),y0=Y(top),y1=Y(bot);if(x0==null||y0==null||y1==null||x1==null)return;
+    ctx.fillStyle=fill;ctx.fillRect(x0,y0,x1-x0,y1-y0);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.setLineDash(dash||[]);ctx.strokeRect(x0+.5,y0+.5,x1-x0,y1-y0);ctx.setLineDash([]);ctx.lineWidth=1}
     if(label&&Math.abs(y1-y0)>9){ctx.fillStyle=stroke||'#aaa';ctx.textAlign='right';ctx.fillText(label,Math.min(x1,xr)-6,(y0+y1)/2)}};
   const L=st.layers,n=a.n,c=a.b[n-1].c,A=a.atr[n-1];
   const near=(arr,k,mid)=>[1,-1].flatMap(d=>arr.filter(o=>o.d===d).sort((p,q)=>Math.abs(mid(p)-c)-Math.abs(mid(q)-c)).slice(0,k));
@@ -322,8 +397,15 @@ function draw(){
     box(R.i,null,R.hi,eq,'rgba(239,83,80,.05)',null);box(R.i,null,eq,R.lo,'rgba(38,166,154,.05)',null);
     const ye=Y(eq);ctx.setLineDash([2,4]);ctx.strokeStyle='#868993';ctx.beginPath();ctx.moveTo(x0,ye);ctx.lineTo(xr,ye);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='#868993';ctx.textAlign='left';ctx.fillText('Premium',x0+4,Y(R.hi)+9);ctx.fillText('Equilibrium',x0+4,ye-8);ctx.fillText('Discount',x0+4,Y(R.lo)-9)}}
+  if(L.htf){const drawn=[];
+    for(const t of higher(st.view).slice(-2)){const h=st.A[t];if(!h)continue;
+      const zs=near(zonesOf(h,t).filter(z=>z.kind==='OB'?z.grade!=='C':true),2,z=>(z.top+z.bot)/2);
+      for(const z of zs){const i0=idxAt(a.b,h.b[z.i].t);if(i0==null||drawn.some(q=>q.d===z.d&&ovl(q,z)))continue;drawn.push(z);
+        const col=z.d>0?'#5b8cff':'#ffb74d';
+        box(i0,null,z.top,z.bot,z.d>0?'rgba(41,98,255,.07)':'rgba(255,152,0,.07)',col,TF[t].l+' '+(z.kind==='OB'?(z.d>0?'Bull OB ':'Bear OB ')+z.grade:(z.d>0?'FVG ↑':'FVG ↓')),[6,4],1.5)}}}
   if(L.fvg)for(const f of near(a.fvg.filter(f=>f.end==null),3,f=>(f.top+f.bot)/2))box(f.i-1,null,f.top,f.bot,f.d>0?'rgba(38,166,154,.13)':'rgba(239,83,80,.13)',null,f.d>0?'FVG ↑':'FVG ↓');
-  if(L.ob){for(const o of near(a.obs.filter(o=>o.end==null),2,o=>(o.top+o.bot)/2))box(o.i,null,o.top,o.bot,o.d>0?'rgba(41,98,255,.18)':'rgba(255,152,0,.16)',o.d>0?'#2962ff':'#ff9800',(o.d>0?'Bull OB':'Bear OB')+(o.touch!=null?' (atins)':''));
+  if(L.ob){for(const o of near(a.obs.filter(o=>o.end==null),2,o=>(o.top+o.bot)/2)){const weak=o.grade==='C';
+      box(o.i,null,o.top,o.bot,o.d>0?(weak?'rgba(41,98,255,.07)':'rgba(41,98,255,.2)'):(weak?'rgba(255,152,0,.06)':'rgba(255,152,0,.18)'),weak?null:(o.d>0?'#2962ff':'#ff9800'),(o.d>0?'Bull OB ':'Bear OB ')+o.grade+(o.touch!=null?' (atins)':''))}
     for(const o of a.obs.filter(o=>o.end!=null).slice(-2))box(o.i,o.end,o.top,o.bot,'rgba(134,137,147,.07)',null)}
   if(L.struct)for(const e of a.ev.slice(-6)){const x0=X(e.from),x1=X(e.to),y=Y(e.p);if(x0==null||y==null)continue;
     const col=e.d>0?'#26a69a':'#ef5350';ctx.strokeStyle=col;ctx.setLineDash(e.type==='CHoCH'?[5,3]:[]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);
@@ -335,60 +417,64 @@ function draw(){
 }
 (function loop(){if(!document.hidden)draw();requestAnimationFrame(loop)})();
 
+let fitFor='';
 function show(){
-  const R=st.res[st.mode];if(!R)return;cur=R;const a=R.a,b=a.b;
+  const a=st.A[st.view];if(!a){renderSide();return}const b=a.b;
   const mx=Math.max(...b.slice(-50).map(x=>x.c));dec=mx<20?5:2;
   ser.applyOptions({priceFormat:{type:'price',precision:dec,minMove:10**-dec}});
   ser.setData(b.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));
   const hasV=b.some(x=>x.v);vol.setData(hasV?b.map(x=>({time:x.t,value:x.v||0,color:x.c>=x.o?'rgba(38,166,154,.35)':'rgba(239,83,80,.35)'})):[]);
-  const mk=st.layers.struct?a.piv.filter(p=>p.lab.length===2).map(p=>({time:b[p.i].t,position:p.k==='H'?'aboveBar':'belowBar',color:p.lab==='HH'||p.lab==='HL'?'#26a69a':'#ef5350',shape:'circle',size:0,text:p.lab})):[];
-  ser.setMarkers(mk);
+  ser.setMarkers(st.layers.struct?a.piv.filter(p=>p.lab.length===2).map(p=>({time:b[p.i].t,position:p.k==='H'?'aboveBar':'belowBar',color:p.lab==='HH'||p.lab==='HL'?'#26a69a':'#ef5350',shape:'circle',size:0,text:p.lab})):[]);
   lines.forEach(l=>ser.removePriceLine(l));lines=[];
-  const P=R.d.plan;
+  const D=st.M[st.mode],P=D&&D.plan;
   if(P&&st.layers.plan){const add=(price,color,title,style=0)=>lines.push(ser.createPriceLine({price,color,title,lineWidth:1,lineStyle:style,axisLabelVisible:true}));
-    add(P.entry,'#2962ff',P.live?'Entry':'Limit');add(P.sl,'#ef5350','SL',2);add(P.tp1,'#26a69a','TP1',2);add(P.tp2,'#26a69a','TP2',2)}
+    const tag=MODES[st.mode].name+' ';add(P.entry,'#2962ff',tag+(P.live?'Entry':'Limit'));add(P.sl,'#ef5350','SL',2);add(P.tp1,'#26a69a','TP1',2);add(P.tp2,'#26a69a','TP2',2)}
   const x=b[b.length-1],chg=(x.c/b[b.length-2].c-1)*100;
   $('#legend').innerHTML='<strong></strong><span></span>';
-  $('#legend strong').textContent=st.sym+' · '+TF[R.tf].l+(st.demo?'  [DEMO]':'');
+  $('#legend strong').textContent=st.sym+' · '+TF[st.view].l+(st.demo?'  [DEMO]':'');
   $('#legend span').textContent='O '+fmt(x.o)+'  H '+fmt(x.h)+'  L '+fmt(x.l)+'  C '+fmt(x.c)+'  '+(chg>=0?'+':'')+chg.toFixed(2)+'%';
-  if(R.fit!==false){chart.timeScale().setVisibleLogicalRange({from:b.length-150,to:b.length+12});R.fit=false}
+  const key=st.sym+st.view;if(fitFor!==key){chart.timeScale().setVisibleLogicalRange({from:b.length-150,to:b.length+12});fitFor=key}
+  $('#tf').value=st.view;
   renderSide();
 }
+function mtfBox(){
+  const T=st.T;if(!T)return'';
+  const col=T.d>0?'var(--up)':T.d<0?'var(--dn)':'var(--hold)';
+  const rows=T.rows.map(r=>'<tr><td><b>'+TF[r.t].l+'</b></td><td class="'+(r.trend>0?'y':r.trend<0?'r':'d')+'">'+arrow(r.trend)+' '+dirName(r.trend)+'</td><td>'+(r.ev?r.ev.type+' · '+r.ago+' lum.':'–')+'</td><td class="n2">'+(r.pos>=.5?'Premium ':'Discount ')+Math.round(r.pos*100)+'%</td></tr>').join('');
+  return'<div class="card mtf"><h3><span>Direcția pieței · '+T.rows.length+' timeframe-uri</span></h3><div class="verdict sm" style="color:'+col+'">'+T.label+'</div>'+
+   '<p class="sum">'+(T.d?T.aligned+' din '+T.rows.length+' timeframe-uri aliniate '+arrow(T.d):'Timeframe-urile se contrazic')+' · scor '+(T.sc>0?'+':'')+T.sc.toFixed(2)+'</p>'+
+   '<table><tr><th>TF</th><th>Structură</th><th>Ultimul</th><th class="n2">Poziție</th></tr>'+rows+'</table></div>';
+}
 function card(m){
-  const R=st.res[m];const name=MODES[m].name;
-  if(!R)return'<div class="card" data-m="'+m+'"><h3><span>'+name+'</span></h3><p class="note">Nu există date.</p></div>';
-  const D=R.d,col=D.v==='BUY'?'var(--up)':D.v==='SELL'?'var(--dn)':'var(--hold)',P=D.plan;
-  const rows=D.crit.map(k=>'<tr><td>'+k.t+'</td><td class="n '+(k.bu?'y':'d')+'">'+(k.bu?'+'+k.w:'·')+'</td><td class="n '+(k.be?'r':'d')+'">'+(k.be?'+'+k.w:'·')+'</td></tr>').join('');
-  const plan=P?'<div class="plan"><span>'+(P.live?'Intrare (piață)':'Intrare limită')+'</span><span>'+fmt(P.entry)+'</span><span>Stop loss</span><span>'+fmt(P.sl)+'</span><span>Take profit 1</span><span>'+fmt(P.tp1)+'</span><span>Take profit 2</span><span>'+fmt(P.tp2)+'</span><span>Risc : câștig (TP1)</span><span>1 : '+P.rr.toFixed(1)+'</span></div>':'';
-  return'<div class="card'+(st.mode===m?' active':'')+'" data-m="'+m+'" tabindex="0"><h3><span>'+name+' · '+TF[R.tf].l+' / bias '+TF[R.htf].l+'</span><span>'+Math.round(D.score/D.max*100)+'%</span></h3>'+
+  const D=st.M[m],M=MODES[m];
+  if(!D)return'<div class="card" data-m="'+m+'"><h3><span>'+M.name+'</span></h3><p class="note">Nu există date.</p></div>';
+  const col=D.v==='BUY'?'var(--up)':D.v==='SELL'?'var(--dn)':'var(--hold)',P=D.plan;
+  const rows=D.steps.map(k=>'<li class="'+(k.ok?'ok':k.part?'pt':'no')+'"><span class="ic">'+(k.ok?'✓':k.part?'◐':'✗')+'</span><span>'+k.t+'<small>'+k.info+'</small></span><span class="w">'+(k.ok?k.w:k.part?1:0)+'/'+k.w+'</span></li>').join('');
+  const plan=P?'<div class="plan"><span>'+(P.live?'Intrare (piață)':'Intrare limită')+'</span><span>'+fmt(P.entry)+'</span><span>Stop loss</span><span>'+fmt(P.sl)+'</span><span>Take profit 1</span><span>'+fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1)+'</span><span>Take profit 2 (TF mare)</span><span>'+fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1)+'</span></div>':'';
+  return'<div class="card'+(st.mode===m?' active':'')+'" data-m="'+m+'" tabindex="0"><h3><span>'+M.name+' · intrare '+TF[M.tf].l+' · bias '+M.bias.map(t=>TF[t].l).join('+')+'</span><span>'+Math.round(D.score/D.max*100)+'%</span></h3>'+
    '<div class="verdict v-'+D.v+'">'+D.v+'</div><div class="meter"><i style="width:'+(D.score/D.max*100)+'%;background:'+col+'"></i></div>'+
-   '<p class="sum"></p><table><tr><th>Criteriu SMC</th><th class="n">Buy</th><th class="n">Sell</th></tr>'+rows+'<tr><td><b>Total</b> (din '+D.max+')</td><td class="n y"><b>'+D.bu+'</b></td><td class="n r"><b>'+D.be+'</b></td></tr></table>'+plan+'</div>';
+   '<p class="sum"></p><ol class="steps">'+rows+'</ol>'+plan+'</div>';
 }
 function renderSide(){
   const s=$('#side');
-  s.innerHTML=card('intraday')+card('swing')+'<p class="note">Decizia: BUY sau SELL când o direcție adună cel puțin 5 puncte din 8, are minimum 3 puncte avans și nu contrazice bias-ul de pe timeframe-ul mare. Altfel HOLD. Nivelurile sunt orientative, calculate din OB/FVG, swing-uri și lichiditate. Nu este sfat de investiții.</p>';
-  for(const m of['intraday','swing']){const R=st.res[m],el=s.querySelector('.card[data-m="'+m+'"] .sum');if(R&&el)el.textContent=R.d.sum}
+  s.innerHTML=mtfBox()+card('intraday')+card('swing')+'<p class="note">Model de intrare: direcția de pe TF mare → prețul ajunge într-o zonă (OB/FVG) de pe TF mare → CHoCH/BOS pe TF de intrare → intrare în OB/FVG de pe TF mic → țintă pe lichiditatea de pe TF mare. BUY/SELL doar dacă primii 3 pași sunt îndepliniți și scorul e cel puțin 7 din 9.<br><br>Nota OB (A/B/C): displacement cu FVG, a luat lichiditate, în discount/premium, nemitigat (câte 1p) și în interiorul unei zone de pe TF mare (2p). A ≥ 4p, B 2–3p, C sub 2p, ignorat în decizie. Nu este sfat de investiții.</p>';
+  for(const m of['intraday','swing']){const D=st.M[m],el=s.querySelector('.card[data-m="'+m+'"] .sum');if(D&&el)el.textContent=D.sum}
 }
 
 /* ---------- load ---------- */
 function status(t,err){const e=$('#status');e.textContent=t;e.className=err?'err':''}
-async function loadMode(m){
-  const tf=st.tf[m],htf=TF[tf].htf,L=tf==='15min'||tf==='1h'?5:4;
-  const [b,hb]=await Promise.all([fetchBars(st.sym,tf),fetchBars(st.sym,htf)]);
-  if(b.length<60)throw new Error('Prea puține lumânări pentru '+st.sym+' pe '+TF[tf].l);
-  const a=analyze(b,L);a.tf=tf;const ha=analyze(hb,3);ha.tf=htf;
-  st.res[m]={a,tf,htf,d:decide(a,{a:ha,tf:htf})};
-}
 async function loadAll(){
   if(!st.key&&!st.demo){$('#dlg').showModal();status('Introdu cheia Twelve Data sau alege date demo.');return}
   status('Se încarcă '+st.sym+'…');$('#refresh').disabled=true;
   try{
-    st.res={};
-    const errs=[];
-    for(const m of['intraday','swing']){try{await loadMode(m)}catch(e){errs.push(MODES[m].name+': '+e.message)}}
-    show();renderSide();
-    const R=st.res[st.mode];
-    const last=R?new Date(R.a.b[R.a.n-1].t*1000).toISOString().slice(0,16).replace('T',' '):'–';
+    const A={},errs=[];
+    await Promise.all(ORDER.map(async t=>{try{const b=await fetchBars(st.sym,t);if(b.length<60)throw new Error('prea puține lumânări');const a=analyze(b,SWL[t]);a.tf=t;A[t]=a}catch(e){errs.push(TF[t].l+': '+e.message)}}));
+    gradeAll(A);
+    st.A=A;st.T=mtf(A);st.M={intraday:decideMode(A,'intraday'),swing:decideMode(A,'swing')};
+    if(!A[st.view])st.view=ORDER.find(t=>A[t])||st.view;
+    show();
+    const a=A[st.view];
+    const last=a?new Date(a.b[a.n-1].t*1000).toISOString().slice(0,16).replace('T',' '):'–';
     if(errs.length)status(errs.join(' · '),true);
     else status((st.demo?'DATE DEMO (generate, nu reale)':'Sursa: Twelve Data')+' · ultima lumânare '+last+' (ora bursei) · actualizat la '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
   }finally{$('#refresh').disabled=false}
@@ -397,15 +483,14 @@ async function loadAll(){
 /* ---------- UI ---------- */
 $('#sym').value=['SPY','QQQ','EUR/USD'].includes(st.sym)?st.sym:'SPY';
 if(!['SPY','QQQ','EUR/USD'].includes(st.sym))$('#sym2').value=st.sym;
-$('#tf').value=st.tf[st.mode];
 function setSym(s){st.sym=s;store.set('smc_sym',s);loadAll()}
 $('#sym').onchange=e=>{$('#sym2').value='';setSym(e.target.value)};
 $('#sym2').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim())setSym(e.target.value.trim().toUpperCase())};
-function setMode(m){st.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#tf').value=st.tf[m];if(st.res[m])st.res[m].fit=true;show()}
+function setMode(m){st.mode=m;st.view=MODES[m].tf;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));show()}
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
-$('#side').onclick=e=>{const c=e.target.closest('.card');if(c)setMode(c.dataset.m)};
-$('#side').onkeydown=e=>{const c=e.target.closest('.card');if(c&&e.key==='Enter')setMode(c.dataset.m)};
-$('#tf').onchange=async e=>{st.tf[st.mode]=e.target.value;status('Se încarcă…');try{await loadMode(st.mode);show();status('Timeframe schimbat pe '+TF[e.target.value].l)}catch(err){status(err.message,true)}};
+$('#side').onclick=e=>{const c=e.target.closest('.card[data-m]');if(c)setMode(c.dataset.m)};
+$('#side').onkeydown=e=>{const c=e.target.closest('.card[data-m]');if(c&&e.key==='Enter')setMode(c.dataset.m)};
+$('#tf').onchange=e=>{st.view=e.target.value;show()};
 $('#refresh').onclick=async()=>{st.force=true;try{await loadAll()}finally{st.force=false}};
 $('#keyBtn').onclick=()=>{$('#keyIn').value=st.key;$('#dlg').showModal()};
 $('#keyForm').onsubmit=()=>{const k=$('#keyIn').value.trim();if(k){st.key=k;st.demo=false;store.set('td_key',k);store.set('td_demo','0');cache.clear();loadAll()}};
