@@ -603,7 +603,7 @@ function show(){
   lines.forEach(l=>ser.removePriceLine(l));lines=[];
   const D=st.M[st.mode],P=D&&D.plan;
   if(P&&st.layers.plan){const add=(price,color,title,style=0)=>lines.push(ser.createPriceLine({price,color,title,lineWidth:1,lineStyle:style,axisLabelVisible:true}));
-    add(P.entry,'#3b82f6',P.live?'Intrare':'Intrare limită');add(P.sl,'#ea3943','SL',0);add(P.tp1,'#16c784','TP1',2);add(P.tp2,'#16c784','TP2',0)}
+    add(P.entry,P.d>0?'#16c784':'#ea3943',entryLbl(P,lastC(st.A,st.mode)));add(P.sl,'#ea3943','SL',0);add(P.tp1,'#16c784','TP1',2);add(P.tp2,'#16c784','TP2',0)}
   const x=b[b.length-1],chg=(x.c/b[b.length-2].c-1)*100;
   $('#legend').innerHTML='<strong></strong><span class="chg"></span> <span class="ohlc"></span>';
   $('#legend strong').textContent=fmt(x.c);const cg=$('#legend .chg');cg.textContent=(chg>=0?'+':'')+chg.toFixed(2)+'%';cg.className='chg '+(chg>=0?'y':'r');
@@ -628,7 +628,7 @@ function card(m){
   const F=finalize(m),col=F.v==='BUY'?'var(--up)':F.v==='SELL'?'var(--dn)':'var(--hold)',P=D.plan;
   const notes=F.notes.length?'<ul class="notes">'+F.notes.map(n=>'<li class="'+n[0]+'">'+esc(n[1])+'</li>').join('')+'</ul>':'';
   const rows=D.steps.map(k=>'<li class="'+(k.ok?'ok':k.part?'pt':'no')+'"><span class="ic">'+(k.ok?'✓':k.part?'◐':'✗')+'</span><span>'+k.t+'<small>'+k.info+'</small></span><span class="w">'+(k.ok?k.w:k.part?1:0)+'/'+k.w+'</span></li>').join('');
-  const plan=P?'<div class="plan"><span>'+(P.live?'Intrare (piață)':'Intrare limită')+'</span><span>'+fmt(P.entry)+'</span><span>Stop loss</span><span>'+fmt(P.sl)+'</span><span>Take profit 1</span><span>'+fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1)+'</span><span>Take profit 2 (TF mare)</span><span>'+fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1)+'</span></div>':'';
+  const plan=P?'<div class="plan"><span>Intrare '+entryLbl(P,lastC(st.A,m))+'</span><span>'+fmt(P.entry)+'</span><span>Stop loss</span><span>'+fmt(P.sl)+'</span><span>Take profit 1</span><span>'+fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1)+'</span><span>Take profit 2 (TF mare)</span><span>'+fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1)+'</span></div>':'';
   return'<div class="card'+(st.mode===m?' active':'')+'" data-m="'+m+'" tabindex="0"><h3><span>'+M.name+' · intrare '+TF[M.tf].l+' · bias '+M.bias.map(t=>TF[t].l).join('+')+'</span><span>'+F.conf+'%</span></h3>'+
    '<div class="verdict v-'+F.v+'">'+F.v+'</div><div class="meter"><i style="width:'+F.conf+'%;background:'+col+'"></i></div>'+
    '<p class="sum"></p>'+notes+'<ol class="steps">'+rows+'</ol>'+plan+'</div>';
@@ -686,12 +686,15 @@ function sizing(sym,P){
     label:isFx(sym)?(units/100000).toFixed(2)+' loturi ('+units.toLocaleString('ro-RO')+' '+sym.split('/')[0]+')':units.toLocaleString('ro-RO')+' acțiuni',cur:fxq?q:'$'};
 }
 const money=(v,c='$')=>(c==='$'?'$':'')+Math.round(v).toLocaleString('ro-RO')+(c==='$'?'':' '+c);
+// order type: Buy/Sell Limit when entry is a pullback, Buy/Sell Stop when it is beyond price, market when live
+function lastC(A,m){const E=A&&A[MODES[m].tf];return E?E.b[E.n-1].c:null}
+function entryLbl(P,c){const s=P.d>0?'BUY':'SELL';if(P.live)return s+' la piață';if(c==null)return s+' limit';return s+((P.d>0)===(P.entry<=c)?' LIMIT':' STOP')}
 function renderPlanBar(){
   const el=$('#planBar'),D=st.M[st.mode],F=finalize(st.mode),P=D&&D.plan;
   if(!P){el.innerHTML='<p class="note">'+MODES[st.mode].name+': niciun plan de tranzacționare acum. '+esc(D?D.sum:'')+'</p>';return}
   const z=sizing(st.sym,P),ok=P.rr2>=st.risk.minRR,v=F.v,col=v==='BUY'?'var(--up)':v==='SELL'?'var(--dn)':'var(--hold)';
   const cell=(k,val,c)=>'<div><span>'+k+'</span><b'+(c?' style="color:'+c+'"':'')+'>'+val+'</b></div>';
-  el.innerHTML='<div class="pb">'+cell('Plan '+MODES[st.mode].name,v+' · '+(P.d>0?'long':'short'),col)+cell(P.live?'Intrare (piață)':'Intrare limită',fmt(P.entry))+cell('Stop loss',fmt(P.sl),'var(--dn)')+cell('Take profit 1',fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1),'var(--up)')+cell('Take profit 2',fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1),'var(--up)')+
+  el.innerHTML='<div class="pb">'+cell('Plan '+MODES[st.mode].name,v+' · '+(P.d>0?'long':'short'),col)+cell('Intrare',entryLbl(P,lastC(st.A,st.mode))+' · '+fmt(P.entry),P.d>0?'var(--up)':'var(--dn)')+cell('Stop loss',fmt(P.sl),'var(--dn)')+cell('Take profit 1',fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1),'var(--up)')+cell('Take profit 2',fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1),'var(--up)')+
     cell('R:R vs minim 1:'+st.risk.minRR,ok?'✓ trece':'✗ sub minim',ok?'var(--up)':'var(--dn)')+
     (z?cell('Mărime poziție',z.label)+cell('Pierdere la SL',money(z.risk,z.cur),'var(--dn)')+cell('Profit TP1 / TP2',money(z.p1,z.cur)+' / '+money(z.p2,z.cur),'var(--up)'):'')+'</div>'+
     (z&&z.capped?'<p class="note">Poziția e limitată de capital (fără levier): riscul real e mai mic decât '+st.risk.pct+'%.</p>':'')+
@@ -707,7 +710,7 @@ function oppOf(sym){
     if(!P){score=F.conf*.25;stat='Fără setup'}
     else{const rr=Math.min(P.rr2,5),prox=Math.max(0,1-Math.abs(c-P.entry)/AT/6);
       // active signal first, then confidence, reward:risk and how close price is to the entry
-      score=(active?45:10)+F.conf*.35+rr/5*12+prox*8;stat=active?(P.live?'Intrare acum':'Ordin limită'):'În formare'}
+      score=(active?45:10)+F.conf*.35+rr/5*12+prox*8;stat=active?entryLbl(P,c):'În formare'}
     if(P&&!F.rrOk){score*=.4;stat='R:R sub minim'}
     const o={sym,m,F,D,P,c,stat,ok:!!(P&&F.rrOk),score:Math.min(100,Math.round(score)),pot:P?Math.abs(P.tp2-P.entry)/P.entry*100:0,dist:P?Math.abs(c-P.entry)/c*100:0};
     if(!best||o.score>best.score)best=o;
@@ -736,7 +739,7 @@ function renderOpps(){
     return'<div class="opp'+(o.sym===st.sym?' sel':'')+(P&&!o.ok?' low':'')+'" data-s="'+esc(o.sym)+'" tabindex="0"><div class="oh"><span class="rk">#'+(i+1)+'</span><b>'+esc(o.sym)+'</b><span class="pill v-'+v+'" style="color:'+col+'">'+v+' · '+MODES[o.m].name+'</span><span class="sc" title="Scor oportunitate">'+o.score+'</span></div>'+
       '<canvas class="spark"></canvas>'+
       '<div class="og"><div><span>Stare</span><b>'+o.stat+'</b></div><div><span>Direcție</span><b>'+dir+'</b></div><div><span>R:R</span><b>'+(P?'1:'+P.rr2.toFixed(1):'–')+'</b></div><div><span>Potențial</span><b>'+(P?o.pot.toFixed(2)+'%':'–')+'</b></div></div>'+
-      '<div class="og"><div><span>Intrare</span><b>'+(P?fmt(P.entry):'–')+'</b></div><div><span>Stop</span><b>'+(P?fmt(P.sl):'–')+'</b></div><div><span>Ținta 2</span><b>'+(P?fmt(P.tp2):'–')+'</b></div><div><span>Distanță</span><b>'+(P?o.dist.toFixed(2)+'%':'–')+'</b></div></div>'+
+      '<div class="og"><div><span>'+(P?entryLbl(P,o.c):'Intrare')+'</span><b>'+(P?fmt(P.entry):'–')+'</b></div><div><span>Stop</span><b>'+(P?fmt(P.sl):'–')+'</b></div><div><span>Ținta 2</span><b>'+(P?fmt(P.tp2):'–')+'</b></div><div><span>Distanță</span><b>'+(P?o.dist.toFixed(2)+'%':'–')+'</b></div></div>'+
       (z?'<div class="og"><div><span>Mărime</span><b>'+esc(z.label.split(' (')[0])+'</b></div><div><span>Risc</span><b class="r">'+money(z.risk,z.cur)+'</b></div><div><span>Profit TP2</span><b class="y">'+money(z.p2,z.cur)+'</b></div><div><span>Min 1:'+st.risk.minRR+'</span><b class="'+(o.ok?'y':'r')+'">'+(o.ok?'✓':'✗')+'</b></div></div>':'')+
       '<div class="meter"><i style="width:'+o.score+'%;background:'+col+'"></i></div></div>'}).join('');
   el.querySelectorAll('.opp').forEach(c=>{const o=list.find(x=>x.sym===c.dataset.s);const cv=c.querySelector('canvas');if(cv&&o&&!o.pending)spark(cv,st.data[o.sym].A[MODES[o.m].tf],o.P)});
