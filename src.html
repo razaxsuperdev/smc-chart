@@ -39,13 +39,13 @@ button{cursor:pointer;transition:background .15s,border-color .15s}button:hover{
 .secH{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}.secH p{margin:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 /* chart card */
-.ch{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
-.ttl h1{margin:0;font-size:clamp(26px,3vw,34px);line-height:1.05;letter-spacing:-.02em}
+.ch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}.ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.ttl h1{margin:0;font-size:clamp(18px,1.8vw,22px);line-height:1.05;letter-spacing:-.02em}
 #legend{font-size:13px;color:var(--mute);margin-top:4px}#legend strong{color:var(--ink);font-size:20px;margin-right:8px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px}
-#chartWrap{position:relative;height:clamp(440px,64vh,780px);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--pane2)}
+#chartWrap{position:relative;height:clamp(440px,72vh,860px);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--pane2)}
 #chart,#ov{position:absolute;inset:0;width:100%;height:100%}#chart{z-index:0}#ov{pointer-events:none;z-index:2}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .kpi{background:var(--pane2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 .kpi h4{margin:0;font-size:12px;font-weight:500;color:var(--mute)}
 .kpi .big{font-size:22px;font-weight:700;line-height:1.25;margin-top:2px;overflow-wrap:anywhere;letter-spacing:-.01em}.kpi .big.mid{font-size:16px}
@@ -115,7 +115,7 @@ dialog{background:var(--pane);color:var(--ink);border:1px solid var(--line2);bor
 dialog::backdrop{background:rgba(3,6,12,.7);backdrop-filter:blur(3px)}
 dialog input{width:100%;margin:8px 0}dialog a{color:#9ec5ff}
 @media(max-width:1100px){.two{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.bar{gap:8px}.brand b{display:none}#sym2{width:110px}.wrap{padding:12px 10px 20px;gap:12px}.box{padding:14px}#chartWrap{height:58vh}.og{grid-template-columns:repeat(2,minmax(0,1fr))}.risk input{width:80px}}
+@media(max-width:700px){.bar{gap:8px}.brand b{display:none}#sym2{width:110px}.wrap{padding:12px 10px 20px;gap:12px}.box{padding:14px}.chartbox{padding:10px}#chartWrap{height:62vh}.ctl{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:6px}.ctl .seg button{padding:5px 9px;font-size:12px}#sym2{display:none}.bar .ghost,.bar .primary{padding:7px 10px;font-size:13px}#legend .ohlc{display:none}.ch{margin-bottom:8px}.og{grid-template-columns:repeat(2,minmax(0,1fr))}.risk input{width:80px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -139,7 +139,6 @@ dialog input{width:100%;margin:8px 0}dialog a{color:#9ec5ff}
         <div class="seg" id="tfseg" aria-label="Timeframe"><button data-tf="15min">15m</button><button data-tf="1h">1h</button><button data-tf="4h">4h</button><button data-tf="1day">1D</button></div>
       </div>
     </div>
-    <div class="kpis" id="kpis"></div>
     <div id="chartWrap">
       <div id="chart"></div>
       <canvas id="ov"></canvas>
@@ -158,6 +157,7 @@ dialog input{width:100%;margin:8px 0}dialog a{color:#9ec5ff}
       </div>
     </details>
   </section>
+  <div class="kpis" id="kpis"></div>
   <section class="box">
     <div class="secH"><h2>Oportunități</h2><p class="note" id="scanNote">Instrumentele sortate după calitatea și potențialul următoarei intrări. Click pe un card pentru detalii.</p></div>
     <div class="risk"><b>Management risc</b>
