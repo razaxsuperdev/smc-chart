@@ -48,6 +48,14 @@ button{cursor:pointer}button:hover{border-color:#434651}
 .drivers{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 .drivers span{font-size:12px;border:1px solid var(--line);border-radius:12px;padding:2px 9px}
 h3.sub{margin:16px 0 4px;font-size:14px}
+.risk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px;margin-bottom:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.risk label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.risk input{width:90px;font-size:16px}
+.opp.low{opacity:.55}
+.planbar{margin-top:10px}
+.pb{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.pb span{display:block;font-size:12px;color:var(--mute)}.pb b{font-size:14px;font-variant-numeric:tabular-nums}
+#layers{align-items:center}.mini{height:28px;font-size:12px;padding:0 10px}
 #chart,#ov{position:absolute;inset:0;width:100%;height:100%}
 #chart{z-index:0}#ov{pointer-events:none;z-index:2}
 #legend{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;font-size:13px;color:var(--mute)}
@@ -136,6 +144,11 @@ dialog a{color:#5b8cff}
 <div class="wrap">
   <section class="box">
     <div class="secH"><h2>Oportunități</h2><p class="note" id="scanNote">Instrumentele sortate după calitatea și potențialul următoarei intrări. Click pe un card pentru detalii.</p></div>
+    <div class="risk"><b>Management risc</b>
+      <label>R:R minim 1: <input id="rkRR" type="number" min="0.5" max="20" step="0.1" inputmode="decimal"></label>
+      <label>Capital <input id="rkCap" type="number" min="100" step="100" inputmode="decimal"></label>
+      <label>Risc / tranzacție % <input id="rkPct" type="number" min="0.1" max="10" step="0.1" inputmode="decimal"></label>
+      <span class="note">Setările rămân salvate în acest browser.</span></div>
     <div class="opps" id="opps"></div>
   </section>
   <section class="box">
@@ -145,15 +158,16 @@ dialog a{color:#5b8cff}
       <canvas id="ov"></canvas>
       <div id="legend"></div>
     </div>
-    <div id="layers">
-        <label><input type="checkbox" data-l="struct" checked>Structură</label>
-        <label><input type="checkbox" data-l="htf" checked>Zone TF mare</label>
-        <label><input type="checkbox" data-l="ob" checked>Order Blocks</label>
-        <label><input type="checkbox" data-l="fvg" checked>FVG</label>
-        <label><input type="checkbox" data-l="liq" checked>Lichiditate</label>
-        <label><input type="checkbox" data-l="pd" checked>Premium/Discount</label>
-        <label><input type="checkbox" data-l="plan" checked>Plan trade</label>
-        <label><input type="checkbox" data-l="news" checked>Evenimente</label>
+    <div id="planBar" class="planbar"></div>
+    <div id="layers"><span class="note">Elemente SMC pe chart (analiza le folosește oricum):</span><button type="button" id="allLayers" class="mini">Arată / ascunde tot</button>
+        <label><input type="checkbox" data-l="struct" >Structură</label>
+        <label><input type="checkbox" data-l="htf" >Zone TF mare</label>
+        <label><input type="checkbox" data-l="ob" >Order Blocks</label>
+        <label><input type="checkbox" data-l="fvg" >FVG</label>
+        <label><input type="checkbox" data-l="liq" >Lichiditate</label>
+        <label><input type="checkbox" data-l="pd" >Premium/Discount</label>
+        <label><input type="checkbox" data-l="plan" >Plan trade</label>
+        <label><input type="checkbox" data-l="news" >Evenimente</label>
       </div>
   </section>
   <div class="two">
@@ -188,7 +202,10 @@ dialog a{color:#5b8cff}
 const $=s=>document.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const TF={'15min':{l:'15m',htf:'1h',s:900},'1h':{l:'1h',htf:'4h',s:3600},'4h':{l:'4h',htf:'1day',s:14400},'1day':{l:'1D',htf:'1week',s:86400},'1week':{l:'1W',s:604800}};
-const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',view:'15min',key:store.get('td_key')||'',demo:store.get('td_demo')==='1',A:{},M:{},T:null,data:{},layers:{struct:1,ob:1,fvg:1,liq:1,pd:1,plan:1,htf:1,news:1}};
+const st={sym:store.get('smc_sym')||'SPY',mode:'intraday',view:'15min',key:store.get('td_key')||'',demo:store.get('td_demo')==='1',A:{},M:{},T:null,data:{},layers:{struct:0,ob:0,fvg:0,liq:0,pd:0,plan:1,htf:0,news:0}};
+try{Object.assign(st.layers,JSON.parse(store.get('smc_layers')||'{}'))}catch(e){}
+const num=(k,d)=>{const v=parseFloat(store.get(k));return isFinite(v)&&v>0?v:d};
+st.risk={minRR:num('rk_rr',2),cap:num('rk_cap',10000),pct:num('rk_pct',1)};
 const cache=new Map();
 
 /* ---------- date ---------- */
@@ -408,7 +425,7 @@ function decideMode(A,m){
       plan={d,live,entry,sl,tp1,tp2,rr1:Math.abs(tp1-entry)/risk,rr2:Math.abs(tp2-entry)/risk,poi};
     }
   }
-  steps.push({t:'Țintă pe lichiditate TF mare, R:R ≥ 2',w:1,ok:!!(plan&&plan.rr2>=2),info:plan?'TP2 '+fmt(plan.tp2)+' · R:R 1:'+plan.rr2.toFixed(1):'–'});
+  steps.push({t:'Țintă pe lichiditate TF mare, R:R ≥ '+st.risk.minRR,w:1,ok:!!(plan&&plan.rr2>=st.risk.minRR),info:plan?'TP2 '+fmt(plan.tp2)+' · R:R 1:'+plan.rr2.toFixed(1):'–'});
   const max=steps.reduce((s,k)=>s+k.w,0),score=steps.reduce((s,k)=>s+(k.ok?k.w:k.part?1:0),0);
   const core=steps[0].ok&&steps[1].ok&&steps[2].ok;
   const v=d&&core&&score>=7?(d>0?'BUY':'SELL'):'HOLD';
@@ -471,7 +488,11 @@ function finalize(m,sym=st.sym){
       if(m==='intraday'&&v!=='HOLD'){notes.push(['r','HOLD impus: '+ev.cur+' '+ev.title+' la '+hm(ev.t)+'. Nu se intră cu 30 min înainte sau după o știre majoră.']);v='HOLD'}
       else notes.push(['w',(m==='intraday'?'Știre majoră: ':'În următoarele 12h: ')+ev.cur+' '+ev.title+' ('+dayHM(ev.t)+'). Volatilitate mare posibilă.'])}
   }
-  return{v,conf,notes};
+  const P=D.plan;
+  if(P&&P.rr2<st.risk.minRR){
+    if(v!=='HOLD'){notes.unshift(['r','HOLD impus de managementul riscului: R:R 1:'+P.rr2.toFixed(1)+' e sub minimul tău de 1:'+st.risk.minRR+'.']);v='HOLD'}
+    else notes.push(['w','R:R-ul planului (1:'+P.rr2.toFixed(1)+') e sub minimul tău de 1:'+st.risk.minRR+'.'])}
+  return{v,conf,notes,rrOk:!!(P&&P.rr2>=st.risk.minRR)};
 }
 function renderKpis(){
   const k=$('#kpis');const F=finalize(st.mode),T=st.T,S=sentiment(),E=nextHigh();
@@ -564,6 +585,15 @@ function draw(){
   if(L.liq){for(const q of liqs){const x0=X(q.from),y=Y(q.p);if(x0==null||y==null)continue;ctx.strokeStyle='#e0b0ff';ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(xr,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#e0b0ff';ctx.textAlign='right';ctx.fillText(q.k==='H'?'EQH · lichiditate':'EQL · lichiditate',xr-6,y+(q.k==='H'?-8:8))}
     for(const s of a.sweeps.slice(-3)){const x0=X(s.from),x1=X(s.i),y=Y(s.p);if(x0==null||y==null)continue;ctx.strokeStyle='rgba(224,176,255,.6)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle='#e0b0ff';ctx.textAlign='center';ctx.fillText('✕ sweep',x1,y+(s.d>0?10:-10))}}
+  const PL=st.M[st.mode]&&st.M[st.mode].plan;
+  if(L.plan&&PL){const x0=X(n-12),yE=Y(PL.entry),yS=Y(PL.sl),yT=Y(PL.tp2);
+    if(x0!=null&&yE!=null&&yS!=null&&yT!=null){
+      ctx.fillStyle='rgba(239,83,80,.16)';ctx.fillRect(x0,Math.min(yE,yS),xr-x0,Math.abs(yS-yE));
+      ctx.fillStyle='rgba(38,166,154,.16)';ctx.fillRect(x0,Math.min(yE,yT),xr-x0,Math.abs(yT-yE));
+      ctx.font='600 12px Inter,system-ui';ctx.textAlign='left';
+      ctx.fillStyle='#ef9a9a';ctx.fillText('Risc '+(Math.abs(PL.entry-PL.sl)/PL.entry*100).toFixed(2)+'%',x0+6,(yE+yS)/2);
+      ctx.fillStyle='#80cbc4';ctx.fillText('Țintă '+(Math.abs(PL.tp2-PL.entry)/PL.entry*100).toFixed(2)+'% · R:R 1:'+PL.rr2.toFixed(1),x0+6,(yE+yT)/2);
+      ctx.font='11px Inter,system-ui'}}
   if(L.news){const cal=calItems();if(cal){const last=a.b[n-1].t,s=TF[st.view].s;
     for(const e of cal){if(e.impact!=='High')continue;const li=e.t>last?n-1+(e.t-last)/s:(e.t<a.b[0].t?null:idxAt(a.b,e.t));if(li==null)continue;const x=X(li);if(x==null||x<0||x>xr)continue;
       ctx.strokeStyle='rgba(240,185,11,.55)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x,ph);ctx.stroke();ctx.setLineDash([]);
@@ -583,7 +613,7 @@ function show(){
   lines.forEach(l=>ser.removePriceLine(l));lines=[];
   const D=st.M[st.mode],P=D&&D.plan;
   if(P&&st.layers.plan){const add=(price,color,title,style=0)=>lines.push(ser.createPriceLine({price,color,title,lineWidth:1,lineStyle:style,axisLabelVisible:true}));
-    const tag=MODES[st.mode].name+' ';add(P.entry,'#2962ff',tag+(P.live?'Entry':'Limit'));add(P.sl,'#ef5350','SL',2);add(P.tp1,'#26a69a','TP1',2);add(P.tp2,'#26a69a','TP2',2)}
+    add(P.entry,'#2962ff',P.live?'Intrare':'Intrare limită');add(P.sl,'#ef5350','SL',0);add(P.tp1,'#26a69a','TP1',2);add(P.tp2,'#26a69a','TP2',0)}
   const x=b[b.length-1],chg=(x.c/b[b.length-2].c-1)*100;
   $('#legend').innerHTML='<strong></strong><span></span>';
   $('#legend strong').textContent=st.sym+' · '+TF[st.view].l+(st.demo?'  [DEMO]':'');
@@ -616,7 +646,7 @@ function renderSide(){
   const s=$('#side');
   s.innerHTML=mtfBox()+'<div class="modes2">'+card('intraday')+card('swing')+'</div><p class="note">Model de intrare: direcția de pe TF mare → prețul ajunge într-o zonă (OB/FVG) de pe TF mare → CHoCH/BOS pe TF de intrare → intrare în OB/FVG de pe TF mic → țintă pe lichiditatea de pe TF mare. BUY/SELL doar dacă primii 3 pași sunt îndepliniți și scorul e cel puțin 7 din 9. Știrile ajustează încrederea (+10% dacă susțin direcția, −15% dacă sunt contra), iar la Intraday o știre majoră în ±30 min impune HOLD.<br><br>Nota OB (A/B/C): displacement cu FVG, a luat lichiditate, în discount/premium, nemitigat (câte 1p) și în interiorul unei zone de pe TF mare (2p). A ≥ 4p, B 2–3p, C sub 2p, ignorat în decizie. Nu este sfat de investiții.</p>';
   for(const m of['intraday','swing']){const D=st.M[m],el=s.querySelector('.card[data-m="'+m+'"] .sum');if(D&&el)el.textContent=D.sum}
-  renderKpis();renderFund();renderNews();renderCal();renderOpps();
+  renderKpis();renderFund();renderNews();renderCal();renderOpps();renderPlanBar();
 }
 
 /* ---------- load ---------- */
@@ -653,6 +683,30 @@ async function loadAll(){
   scanOthers();
 }
 
+/* ---------- risk management ---------- */
+const isFx=sym=>/^[A-Z]{3}\/[A-Z]{3}$/.test(sym);
+function sizing(sym,P){
+  if(!P)return null;const R=st.risk,risk=R.cap*R.pct/100,per=Math.abs(P.entry-P.sl);if(!(per>0))return null;
+  let units=risk/per,capped=false;
+  if(isFx(sym)){units=Math.floor(units/1000)*1000}            // micro-lot steps
+  else{units=Math.floor(units);const max=Math.floor(R.cap/P.entry);if(units>max){units=max;capped=true}} // no leverage on shares
+  const q=sym.split('/')[1]||'USD',fxq=isFx(sym)&&q!=='USD';
+  return{units,capped,risk:units*per,p1:units*Math.abs(P.tp1-P.entry),p2:units*Math.abs(P.tp2-P.entry),notional:units*P.entry,
+    label:isFx(sym)?(units/100000).toFixed(2)+' loturi ('+units.toLocaleString('ro-RO')+' '+sym.split('/')[0]+')':units.toLocaleString('ro-RO')+' acțiuni',cur:fxq?q:'$'};
+}
+const money=(v,c='$')=>(c==='$'?'$':'')+Math.round(v).toLocaleString('ro-RO')+(c==='$'?'':' '+c);
+function renderPlanBar(){
+  const el=$('#planBar'),D=st.M[st.mode],F=finalize(st.mode),P=D&&D.plan;
+  if(!P){el.innerHTML='<p class="note">'+MODES[st.mode].name+': niciun plan de tranzacționare acum. '+esc(D?D.sum:'')+'</p>';return}
+  const z=sizing(st.sym,P),ok=P.rr2>=st.risk.minRR,v=F.v,col=v==='BUY'?'var(--up)':v==='SELL'?'var(--dn)':'var(--hold)';
+  const cell=(k,val,c)=>'<div><span>'+k+'</span><b'+(c?' style="color:'+c+'"':'')+'>'+val+'</b></div>';
+  el.innerHTML='<div class="pb">'+cell('Plan '+MODES[st.mode].name,v+' · '+(P.d>0?'long':'short'),col)+cell(P.live?'Intrare (piață)':'Intrare limită',fmt(P.entry))+cell('Stop loss',fmt(P.sl),'var(--dn)')+cell('Take profit 1',fmt(P.tp1)+' · 1:'+P.rr1.toFixed(1),'var(--up)')+cell('Take profit 2',fmt(P.tp2)+' · 1:'+P.rr2.toFixed(1),'var(--up)')+
+    cell('R:R vs minim 1:'+st.risk.minRR,ok?'✓ trece':'✗ sub minim',ok?'var(--up)':'var(--dn)')+
+    (z?cell('Mărime poziție',z.label)+cell('Pierdere la SL',money(z.risk,z.cur),'var(--dn)')+cell('Profit TP1 / TP2',money(z.p1,z.cur)+' / '+money(z.p2,z.cur),'var(--up)'):'')+'</div>'+
+    (z&&z.capped?'<p class="note">Poziția e limitată de capital (fără levier): riscul real e mai mic decât '+st.risk.pct+'%.</p>':'')+
+    (z&&isFx(st.sym)?'<p class="note">Valoare nominală '+money(z.notional,'USD')+'; la forex se folosește de obicei levier.</p>':'');
+}
+
 /* ---------- opportunities ---------- */
 function oppOf(sym){
   const d=st.data[sym];if(!d)return null;let best=null;
@@ -663,7 +717,8 @@ function oppOf(sym){
     else{const rr=Math.min(P.rr2,5),prox=Math.max(0,1-Math.abs(c-P.entry)/AT/6);
       // active signal first, then confidence, reward:risk and how close price is to the entry
       score=(active?45:10)+F.conf*.35+rr/5*12+prox*8;stat=active?(P.live?'Intrare acum':'Ordin limită'):'În formare'}
-    const o={sym,m,F,D,P,c,stat,score:Math.min(100,Math.round(score)),pot:P?Math.abs(P.tp2-P.entry)/P.entry*100:0,dist:P?Math.abs(c-P.entry)/c*100:0};
+    if(P&&!F.rrOk){score*=.4;stat='R:R sub minim'}
+    const o={sym,m,F,D,P,c,stat,ok:!!(P&&F.rrOk),score:Math.min(100,Math.round(score)),pot:P?Math.abs(P.tp2-P.entry)/P.entry*100:0,dist:P?Math.abs(c-P.entry)/c*100:0};
     if(!best||o.score>best.score)best=o;
   }
   return best;
@@ -680,15 +735,18 @@ function spark(cv,a,P){
 }
 function renderOpps(){
   const syms=[...WATCH];if(!syms.includes(st.sym))syms.push(st.sym);
-  const list=syms.map(s=>oppOf(s)||{sym:s,pending:true}).sort((p,q)=>(q.pending?-1:q.score)-(p.pending?-1:p.score));
+  const rank=o=>o.pending?-1:(o.ok?1000:0)+o.score;
+  const list=syms.map(s=>oppOf(s)||{sym:s,pending:true}).sort((p,q)=>rank(q)-rank(p));
   const el=$('#opps');
   el.innerHTML=list.map((o,i)=>{
     if(o.pending)return'<div class="opp" data-s="'+esc(o.sym)+'" tabindex="0"><div class="oh"><b>'+esc(o.sym)+'</b></div><p class="note">Se analizează…</p></div>';
     const P=o.P,v=o.F.v,col=v==='BUY'?'var(--up)':v==='SELL'?'var(--dn)':'var(--hold)',dir=P?(P.d>0?'↑ long':'↓ short'):'–';
-    return'<div class="opp'+(o.sym===st.sym?' sel':'')+'" data-s="'+esc(o.sym)+'" tabindex="0"><div class="oh"><span class="rk">#'+(i+1)+'</span><b>'+esc(o.sym)+'</b><span class="pill v-'+v+'" style="color:'+col+'">'+v+' · '+MODES[o.m].name+'</span><span class="sc" title="Scor oportunitate">'+o.score+'</span></div>'+
+    const z=sizing(o.sym,P);
+    return'<div class="opp'+(o.sym===st.sym?' sel':'')+(P&&!o.ok?' low':'')+'" data-s="'+esc(o.sym)+'" tabindex="0"><div class="oh"><span class="rk">#'+(i+1)+'</span><b>'+esc(o.sym)+'</b><span class="pill v-'+v+'" style="color:'+col+'">'+v+' · '+MODES[o.m].name+'</span><span class="sc" title="Scor oportunitate">'+o.score+'</span></div>'+
       '<canvas class="spark"></canvas>'+
       '<div class="og"><div><span>Stare</span><b>'+o.stat+'</b></div><div><span>Direcție</span><b>'+dir+'</b></div><div><span>R:R</span><b>'+(P?'1:'+P.rr2.toFixed(1):'–')+'</b></div><div><span>Potențial</span><b>'+(P?o.pot.toFixed(2)+'%':'–')+'</b></div></div>'+
       '<div class="og"><div><span>Intrare</span><b>'+(P?fmt(P.entry):'–')+'</b></div><div><span>Stop</span><b>'+(P?fmt(P.sl):'–')+'</b></div><div><span>Ținta 2</span><b>'+(P?fmt(P.tp2):'–')+'</b></div><div><span>Distanță</span><b>'+(P?o.dist.toFixed(2)+'%':'–')+'</b></div></div>'+
+      (z?'<div class="og"><div><span>Mărime</span><b>'+esc(z.label.split(' (')[0])+'</b></div><div><span>Risc</span><b class="r">'+money(z.risk,z.cur)+'</b></div><div><span>Profit TP2</span><b class="y">'+money(z.p2,z.cur)+'</b></div><div><span>Min 1:'+st.risk.minRR+'</span><b class="'+(o.ok?'y':'r')+'">'+(o.ok?'✓':'✗')+'</b></div></div>':'')+
       '<div class="meter"><i style="width:'+o.score+'%;background:'+col+'"></i></div></div>'}).join('');
   el.querySelectorAll('.opp').forEach(c=>{const o=list.find(x=>x.sym===c.dataset.s);const cv=c.querySelector('canvas');if(cv&&o&&!o.pending)spark(cv,st.data[o.sym].A[MODES[o.m].tf],o.P)});
 }
@@ -722,7 +780,13 @@ $('#refresh').onclick=async()=>{st.force=true;try{await loadAll()}finally{st.for
 $('#keyBtn').onclick=()=>{$('#keyIn').value=st.key;$('#dlg').showModal()};
 $('#keyForm').onsubmit=()=>{const k=$('#keyIn').value.trim();if(k){st.key=k;st.demo=false;store.set('td_key',k);store.set('td_demo','0');cache.clear();loadAll()}};
 $('#demoBtn').onclick=()=>{st.demo=true;store.set('td_demo','1');$('#dlg').close();cache.clear();loadAll()};
-document.querySelectorAll('#layers input').forEach(i=>i.onchange=()=>{st.layers[i.dataset.l]=i.checked?1:0;show()});
+document.querySelectorAll('#layers input').forEach(i=>{i.checked=!!st.layers[i.dataset.l];i.onchange=()=>{st.layers[i.dataset.l]=i.checked?1:0;store.set('smc_layers',JSON.stringify(st.layers));show()}});
+$('#allLayers').onclick=()=>{const on=!Object.entries(st.layers).filter(([k])=>k!=='plan').every(([,v])=>v);for(const k in st.layers)if(k!=='plan')st.layers[k]=on?1:0;document.querySelectorAll('#layers input').forEach(i=>i.checked=!!st.layers[i.dataset.l]);store.set('smc_layers',JSON.stringify(st.layers));show()};
+const rk={rkRR:'minRR',rkCap:'cap',rkPct:'pct'},rks={minRR:'rk_rr',cap:'rk_cap',pct:'rk_pct'};
+for(const id in rk){const i=$('#'+id);i.value=st.risk[rk[id]];i.onchange=()=>{const v=parseFloat(i.value);if(!(v>0)){i.value=st.risk[rk[id]];return}
+  st.risk[rk[id]]=v;store.set(rks[rk[id]],String(v));
+  for(const s in st.data){const d=st.data[s];d.M={intraday:decideMode(d.A,'intraday'),swing:decideMode(d.A,'swing')}}
+  st.M=st.data[st.sym]?st.data[st.sym].M:st.M;show()}}
 loadAll();
 }
 </script>
