@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Tab nou</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="bg" class="bg"></div>
+<div class="shade"></div>
+
+<header class="corner tl">
+  <button class="icon-btn" data-panel="links" title="Link-uri">
+    <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Link-uri</span>
+  </button>
+  <button class="icon-btn" data-panel="focus" title="Sesiune de focus">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/></svg><span>Focus</span>
+  </button>
+</header>
+
+<header class="corner tr">
+  <div class="stat" title="Minute de focus azi"><b id="focusedToday">0m</b><span>Focus azi</span></div>
+  <div class="stat" id="weather" hidden><b id="wTemp">–</b><span id="wCity"></span></div>
+  <button class="icon-btn" id="lockBtn" title="Blochează browserul (Alt+Shift+L)">
+    <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Blochează</span>
+  </button>
+</header>
+
+<main class="center">
+  <div id="clock" class="clock">--:--</div>
+  <h1 id="greeting" class="greeting"></h1>
+  <div id="focusAsk" class="focus-ask">
+    <label for="focusInput">Care e obiectivul principal de azi?</label>
+    <input id="focusInput" type="text" maxlength="120" autocomplete="off">
+  </div>
+  <div id="focusShow" class="focus-show" hidden>
+    <div class="focus-label">AZI</div>
+    <div class="focus-line">
+      <input type="checkbox" id="focusDone">
+      <span id="focusText"></span>
+      <button id="focusClear" class="mini" title="Șterge">✕</button>
+    </div>
+  </div>
+</main>
+
+<footer class="corner bl">
+  <button class="icon-btn" data-panel="settings" title="Setări">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+  </button>
+  <button class="icon-btn" id="nextBg" title="Alt fundal">
+    <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>
+  </button>
+</footer>
+<footer class="quote" id="quote"></footer>
+<footer class="corner br">
+  <button class="icon-btn" data-panel="tasks" title="Task-uri">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>Task-uri</span>
+  </button>
+</footer>
+
+<!-- Panouri -->
+<section class="panel left top" id="panel-links" hidden>
+  <h3>Link-uri</h3>
+  <ul id="linkList" class="list"></ul>
+  <form id="linkForm" class="row">
+    <input id="linkTitle" placeholder="Nume" required>
+    <input id="linkUrl" placeholder="https://…" required>
+    <button>+</button>
+  </form>
+</section>
+
+<section class="panel left top" id="panel-focus" hidden>
+  <h3>Sesiune de focus</h3>
+  <div id="timer" class="timer">25:00</div>
+  <div class="row center-row">
+    <select id="timerLen"><option value="15">15 min</option><option value="25" selected>25 min</option><option value="45">45 min</option><option value="60">60 min</option></select>
+    <button id="timerStart">Start</button>
+    <button id="timerStop" class="ghost">Stop</button>
+  </div>
+</section>
+
+<section class="panel right bottom" id="panel-tasks" hidden>
+  <h3>Task-uri</h3>
+  <ul id="taskList" class="list"></ul>
+  <form id="taskForm" class="row"><input id="taskInput" placeholder="Task nou…" required><button>+</button></form>
+  <button id="clearDone" class="ghost small">Șterge task-urile terminate</button>
+</section>
+
+<section class="panel left bottom wide" id="panel-settings" hidden>
+  <h3>Setări</h3>
+
+  <h4>Parola browserului</h4>
+  <p class="hint" id="pwHint"></p>
+  <form id="pwForm" class="stack" autocomplete="off">
+    <input id="pwCurrent" type="password" placeholder="Parola curentă">
+    <input id="pwNew" type="password" placeholder="Parola nouă (min. 4 caractere)" required minlength="4">
+    <input id="pwNew2" type="password" placeholder="Repetă parola nouă" required minlength="4">
+    <button>Salvează parola</button>
+    <div id="pwMsg" class="msg"></div>
+  </form>
+
+  <h4>Blocare</h4>
+  <label class="check"><input type="checkbox" id="sLockSys"> Blochează când blochezi PC-ul (Win+L)</label>
+  <label class="check"><input type="checkbox" id="sLockClose"> Blochează când închizi ultima fereastră</label>
+  <label class="check"><input type="checkbox" id="sIncog"> Închide ferestrele Incognito cât timp e blocat</label>
+  <label class="field">Blocare automată după inactivitate
+    <select id="sAuto"><option value="0">Niciodată</option><option value="1">1 minut</option><option value="5">5 minute</option><option value="10">10 minute</option><option value="15">15 minute</option><option value="30">30 de minute</option><option value="60">1 oră</option></select>
+  </label>
+  <p class="hint">Scurtătură: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> sau iconița extensiei din bara de unelte. La fiecare pornire a browserului se cere parola.</p>
+
+  <h4>Personalizare</h4>
+  <label class="field">Numele tău <input id="sName" maxlength="40"></label>
+  <label class="field">Oraș pentru vreme <input id="sCity" placeholder="ex. București"></label>
+  <label class="check"><input type="checkbox" id="sSeconds"> Arată secundele</label>
+  <label class="check"><input type="checkbox" id="sQuote"> Arată citatul zilei</label>
+  <label class="field">Fundal
+    <select id="sBg"><option value="photo">Fotografie (se schimbă zilnic)</option><option value="gradient">Gradient</option><option value="custom">Imaginea mea</option></select>
+  </label>
+  <label class="field" id="customRow" hidden>Alege o imagine <input type="file" id="sFile" accept="image/*"></label>
+</section>
+
+<script type="module" src="newtab.js"></script>
+</body>
+</html>

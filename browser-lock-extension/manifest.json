@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Lumen – New Tab & Browser Lock",
+  "short_name": "Lumen",
+  "version": "1.0.0",
+  "description": "Pagină de tab nou cu ceas, focus, task-uri și vreme – plus blocarea browserului cu parolă, ca la Win+L.",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "options_page": "newtab.html#settings",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Blochează browserul (Alt+Shift+L)", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },
+  "commands": {
+    "lock-browser": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "Blochează browserul" }
+  },
+  "permissions": ["storage", "unlimitedStorage", "tabs", "idle", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [{ "resources": ["lock.html"], "matches": ["<all_urls>"] }],
+  "minimum_chrome_version": "116"
+}
